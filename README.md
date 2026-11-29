@@ -58,6 +58,13 @@ policy that cannot be a resource because the provider has none for it (the
 Entra authentication methods policy) is desired-state JSON enforced by a
 script in the release train and watched by a runbook.
 
+Upstream of every cell, the workforce lifecycle itself (who exists, under
+what name, in which groups, reporting to whom) runs as a program under
+`lifecycle/`: the HCM feed in, a plan in Terraform's words out, SCIM writes
+on apply, with account names issued once against every authority that
+holds one and a breaker in front of mass deactivation
+([ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md)).
+
 This is a portfolio repository by Adam Fields. It exists to show design decisions and
 the reasoning behind them, not to be a feature-complete wrapper for any provider.
 Every name, CIDR, and ID in it is a placeholder.
@@ -156,6 +163,7 @@ decision records carry the reasoning that the commits do not.
 | Subscription baseline: Defender for Cloud plans, activity log export to a Log Analytics workspace (found or created), initiative assignments by display name | `modules/azure/subscription-baseline` | `azurerm_security_center_subscription_pricing`, `azurerm_log_analytics_workspace`, `azurerm_monitor_diagnostic_setting`, `azurerm_subscription_policy_assignment` |
 | PIM activation settings of undeclared Azure pairs and Entra directory roles, group eligibility end dates, restricted-offer subscriptions, the runbooks' own source and job health | `automation/runbooks/*` on `automation/lib/Runbook.Common.ps1` | none: Graph, ARM, and Storage calls from Automation jobs, delivered by `stacks/azure-automation` |
 | Entra authentication methods policy (per-method state, targets, and settings; registration campaign; report suspicious activity; system-preferred MFA), groups by display name | `policies/entra/authentication-methods` with `scripts/Set-AuthenticationMethods.ps1` and `automation/runbooks/Invoke-AuthenticationMethodsDrift.ps1` | none: Graph `PATCH` on patch-only singletons; delivered as `azurerm_automation_variable_string` and a pipeline job |
+| Workforce joiners, movers, and leavers from the HCM feed: account names issued once against the directory, the ledger of every name ever issued, and the names downstream systems reserve; owned attributes and three managed groups kept current; leavers deactivated, never deleted; a converged run that reads `0 to create, 0 to update, 0 to deactivate` | `lifecycle/engine`, with `lifecycle/scim_server` as its test target | none: SCIM 2.0 calls to the directory of record; the name ledger is a file |
 
 Twelve platform stacks compose those modules into deployable units, with a cell in
 every tenant or partition of their family:
@@ -345,6 +353,11 @@ identity-as-code/
   tools/                        CI and repository tooling: Python 3.11+, standard library only, tested with pytest (docs/adr/0018)
     plan_gate/                  plan_gate.py: holds a plan's JSON to a profile (adoption, convergence, scoped-replace, report)
     repo_lint/                  repo_lint.py (the rules this README and the ADRs state, as checks) and cells.py (cell discovery, selection, and waves)
+  lifecycle/                    the workforce lifecycle as a program: the HCM feed in, a plan out, SCIM writes on apply (docs/adr/0023)
+    engine/                     feed reader and its refusals, name issuance against every authority, attribute ownership, the planner and its breaker, the SCIM client, the ordered apply, the CLI
+    scim_server/                an in-memory SCIM 2.0 server: the engine's test target, runnable as a fixture, no token no start
+    fixtures/                   two days of HCM feed, the name ledger, the reserved names, and the directory seed that tell one story
+    tests/                      pytest: every refusal, every state, the server, and both days end to end through the client and the command line
   docs/                         architecture diagrams and decision records
 ```
 
@@ -763,6 +776,17 @@ cell is applied on merge. The recommended practice is to land role definitions
 in their own pull request first and use them in the next one; where that is not
 practical, name the expected red plan in the pull request description.
 
+**The workforce lifecycle is a program, and the HCM feed is its only source of
+who exists.** Joiners, movers, and leavers are planned from the feed against a
+snapshot of the directory, listed and counted before anything is written, and
+applied managers-first over SCIM. An account name is issued once, against the
+directory, the ledger of every name ever issued, and the names downstream
+systems reserve, so a new hire's first login and first mailbox agree; a
+departed name is never reissued; a rehire gets theirs back. Nobody is
+deactivated for being absent from the feed, nothing is deleted, and a plan that
+would deactivate more than a stated share of the directory refuses itself. See
+[ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md).
+
 ## How to use it
 
 Prerequisites: Terraform 1.9 or later and Terragrunt 0.77 or later. For the Okta
@@ -901,9 +925,11 @@ zero-change gate applied to an object Terraform cannot hold.
 
 ## Deliberately out of scope
 
-- Users and group memberships. The directory of record owns those. Every stack
-  looks groups up by name; only the Entra PIM stack creates groups, and only the
-  role-assignable ones it governs.
+- Users and group memberships, in the stacks. The directory of record holds
+  them and `lifecycle/` is the program that keeps the owned attributes and the
+  three managed groups of every worker in step with the HCM (ADR 0023); every
+  stack looks groups up by name, and only the Entra PIM stack creates groups,
+  and only the role-assignable ones it governs.
 - Okta authorization servers, scopes, claims, and token lifetimes (a later
   catalog); SWA, bookmark, and basic-auth apps; user profile mappings; and
   the apps' own provisioning of users and groups into the vendor. The
@@ -1234,6 +1260,18 @@ Python against the real `cells.py` output, because `jq` was not on the
 workstation), and the step summary and pull request comment the plan gate
 writes; every workflow file parses as YAML and was reviewed by reading, not
 run.
+
+The lifecycle engine (`lifecycle/`) was written without a live SCIM target.
+Its 54 tests run offline against the in-memory SCIM server in the same tree,
+on a loopback port per test: every refusal the feed reader states, the
+candidate order and every authority of the naming module, the attribute diff,
+each state of the planner and the breaker, the server's filters, PATCH
+operations, uniqueness, pagination, and bearer authentication, and both days of
+the fixture story end to end through the client and through the command line
+with its exit codes; `lifecycle-tests` runs them on Ubuntu and Windows and
+then plans the fixture offline and checks the numbers this README states. What
+only a real target can confirm: its rate limits, ETag concurrency, and the
+exact shape it returns for `active` and the enterprise extension.
 
 ## License
 

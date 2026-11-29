@@ -1,0 +1,8 @@
+{
+  "reserved": [
+    { "user_name": "jsmith", "system": "legacy-mail" },
+    { "user_name": "admin", "system": "directory" },
+    { "user_name": "root", "system": "directory" },
+    { "user_name": "postmaster", "system": "legacy-mail" }
+  ]
+}

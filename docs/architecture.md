@@ -126,6 +126,14 @@ flowchart LR
     ACCT["commercial/accounts/*/*"]
   end
 
+  subgraph lifecycle["lifecycle (Python, standard library; the HCM feed in, SCIM writes out; docs/adr/0023)"]
+    HCM[("HCM feed\n(fixtures/hcm-feed.json)")]
+    LEN["engine\nfeed, naming, attributes, plan, apply"]
+    LDG[("name ledger\n(fixtures/username-history.json)")]
+    RSV[("reserved names\n(fixtures/reserved-names.json)")]
+    SCM["scim_server\n(the test target; any SCIM 2.0 directory in production)"]
+  end
+
   subgraph tools["tools (Python, standard library; runs on a runner or a workstation, never in a tenant)"]
     PGT[plan_gate]
     RLT["repo_lint\ncells"]
@@ -141,6 +149,10 @@ flowchart LR
     RL[repo-lint]
   end
 
+  HCM --> LEN
+  LDG <--> LEN
+  RSV --> LEN
+  LEN -->|SCIM| SCM
   NZ --> SO
   SP --> SO
   MP --> SO

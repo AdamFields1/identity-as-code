@@ -1,0 +1,16 @@
+{
+  "entries": [
+    { "worker_id": 1001, "user_name": "pnatarajan", "issued_on": "2019-03-01" },
+    { "worker_id": 1002, "user_name": "dokafor", "issued_on": "2021-06-10" },
+    { "worker_id": 1005, "user_name": "akhan", "issued_on": "2018-01-05" },
+    { "worker_id": 1006, "user_name": "rchen", "issued_on": "2020-09-18" },
+    { "worker_id": 1007, "user_name": "mgarcia", "issued_on": "2023-05-02" },
+    { "worker_id": 1008, "user_name": "wzhang", "issued_on": "2022-04-07" },
+    { "worker_id": 1009, "user_name": "srossi", "issued_on": "2020-02-06" },
+    { "worker_id": 1500, "user_name": "bwilliams", "issued_on": "2021-01-04" },
+    { "worker_id": 1999, "user_name": "tlee", "issued_on": "2017-08-14" },
+    { "worker_id": -2001, "user_name": "ohaddad", "issued_on": "2026-05-28" },
+    { "worker_id": -2002, "user_name": "epetrova", "issued_on": "2026-02-26" },
+    { "worker_id": -2003, "user_name": "ksato", "issued_on": "2026-08-28" }
+  ]
+}
