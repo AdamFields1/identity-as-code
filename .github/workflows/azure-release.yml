@@ -4,6 +4,7 @@
 #     |-- plan-corp-roles ---> apply-corp-roles ---> plan-corp-pim ---> apply-corp-pim
 #     |                              |                                       |
 #     |                              +---> plan/apply corp-enterprise-apps   |
+#     |                              +---> plan/apply corp-cross-tenant-access
 #     |                                                                      |
 #     |                                          plan-corp-automation ---> apply-corp-automation
 #     |                                          apply-corp-auth-methods ----+
@@ -16,10 +17,12 @@
 #     |                                        ---> plan/apply apps/orders-api
 #     |                                                                      \
 #     |-- plan-subsidiary-pim (merge-time plan, saved as artifact)            \
+#     |-- plan-subsidiary-cross-tenant-access (merge-time plan, saved as artifact)
 #                 \                                                            \
 #                  subsidiary-gate (environment: subsidiary, reviewers + wait timer)
 #                       |
 #                  apply-subsidiary-pim (environment: subsidiary-apply, applies the merge-time plan)
+#                  apply-subsidiary-cross-tenant-access (the same, for the B2B perimeter)
 #
 # Corp is the first tenant, the way dev is for Okta. Its cells run in a fixed
 # order: the governance cell resolves custom roles by name at plan time, so
@@ -40,6 +43,11 @@
 # repository, not by any cell this train applies, so nothing in the train
 # has to precede it and a missing group plans red, which is the honest
 # failure. The gate waits for its apply like any other corp cell.
+# The cross-tenant access cell (stacks/entra-cross-tenant-access, docs/adr/0025)
+# runs beside the enterprise applications cell for the same reason: its
+# names come from the directory and the catalog, never from a cell this
+# train applies first. The subsidiary's cell is planned at merge time and
+# applied after the gate, the way the subsidiary's governance cell is.
 # The authentication methods policy is not a Terraform
 # cell at all (docs/adr/0012): apply-corp-auth-methods runs the desired-state
 # script after apply-corp-pim, because the policy names groups that cell
@@ -306,6 +314,97 @@ jobs:
           set -euo pipefail
           terragrunt init -input=false
           terragrunt apply -input=false -lock-timeout=5m "$PLAN_DIR/corp-entra-enterprise-apps.tfplan"
+
+  # ---------------------------------------------------------------------------
+  plan-corp-cross-tenant-access:
+    name: plan corp/entra-cross-tenant-access
+    # After the roles cell, beside the governance chain: the B2B perimeter
+    # resolves the groups and applications its outbound and inbound sides
+    # name at plan time, and those come from the directory, the lifecycle
+    # engine, and the entra-enterprise-apps cell, never from a cell this
+    # train has to apply first, so the only ordering this cell needs is
+    # corp's first apply having happened (docs/adr/0025).
+    needs: [apply-corp-roles]
+    runs-on: ubuntu-latest
+    environment: corp-plan
+    concurrency:
+      group: azure-cell-corp-entra-cross-tenant-access
+      cancel-in-progress: false
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZ_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZ_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZ_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Install Terragrunt
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /usr/local/bin/terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+          chmod +x /usr/local/bin/terragrunt
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZ_CLIENT_ID }}
+          tenant-id: ${{ vars.AZ_TENANT_ID }}
+          subscription-id: ${{ vars.AZ_SUBSCRIPTION_ID }}
+      - name: terragrunt plan
+        working-directory: tenants/azure/corp/entra-cross-tenant-access
+        run: |
+          set -euo pipefail
+          mkdir -p "$PLAN_DIR"
+          terragrunt init -input=false
+          terragrunt plan -input=false -lock-timeout=5m -out="$PLAN_DIR/corp-entra-cross-tenant-access.tfplan"
+          terragrunt show -no-color "$PLAN_DIR/corp-entra-cross-tenant-access.tfplan" > "$PLAN_DIR/corp-entra-cross-tenant-access.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azure-plan-corp-entra-cross-tenant-access-${{ github.sha }}
+          path: ${{ env.PLAN_DIR }}/corp-entra-cross-tenant-access.*
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  apply-corp-cross-tenant-access:
+    name: apply corp/entra-cross-tenant-access
+    needs: [plan-corp-cross-tenant-access]
+    runs-on: ubuntu-latest
+    environment: corp
+    concurrency:
+      group: azure-cell-corp-entra-cross-tenant-access
+      cancel-in-progress: false
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZ_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZ_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZ_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Install Terragrunt
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /usr/local/bin/terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+          chmod +x /usr/local/bin/terragrunt
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZ_CLIENT_ID }}
+          tenant-id: ${{ vars.AZ_TENANT_ID }}
+          subscription-id: ${{ vars.AZ_SUBSCRIPTION_ID }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: azure-plan-corp-entra-cross-tenant-access-${{ github.sha }}
+          path: ${{ env.PLAN_DIR }}
+      - name: terragrunt apply (saved plan)
+        working-directory: tenants/azure/corp/entra-cross-tenant-access
+        run: |
+          set -euo pipefail
+          terragrunt init -input=false
+          terragrunt apply -input=false -lock-timeout=5m "$PLAN_DIR/corp-entra-cross-tenant-access.tfplan"
 
   # ---------------------------------------------------------------------------
   plan-corp-pim:
@@ -1116,9 +1215,68 @@ jobs:
           retention-days: 30
 
   # ---------------------------------------------------------------------------
+  plan-subsidiary-cross-tenant-access:
+    name: plan subsidiary/entra-cross-tenant-access (merge-time)
+    # Same backend guard as plan-corp-roles; this job has no needs, so it must
+    # carry its own.
+    if: vars.TG_AZ_STATE_SA != ''
+    runs-on: ubuntu-latest
+    environment: subsidiary-plan
+    concurrency:
+      group: azure-cell-subsidiary-entra-cross-tenant-access
+      cancel-in-progress: false
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZ_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZ_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZ_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Install Terragrunt
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /usr/local/bin/terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+          chmod +x /usr/local/bin/terragrunt
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZ_CLIENT_ID }}
+          tenant-id: ${{ vars.AZ_TENANT_ID }}
+          subscription-id: ${{ vars.AZ_SUBSCRIPTION_ID }}
+      - name: terragrunt plan
+        working-directory: tenants/azure/subsidiary/entra-cross-tenant-access
+        run: |
+          set -euo pipefail
+          mkdir -p "$PLAN_DIR"
+          terragrunt init -input=false
+          terragrunt plan -input=false -lock-timeout=5m -out="$PLAN_DIR/subsidiary-entra-cross-tenant-access.tfplan"
+          terragrunt show -no-color "$PLAN_DIR/subsidiary-entra-cross-tenant-access.tfplan" > "$PLAN_DIR/subsidiary-entra-cross-tenant-access.txt"
+          terragrunt show -json "$PLAN_DIR/subsidiary-entra-cross-tenant-access.tfplan" > "$PLAN_DIR/subsidiary-entra-cross-tenant-access.json"
+      - name: Plan summary
+        # tools/plan_gate report: the counts, with the replace, import, and
+        # drift columns the soak checklist asks about (docs/adr/0018).
+        run: |
+          set -euo pipefail
+          python3 tools/plan_gate/plan_gate.py report "$PLAN_DIR/subsidiary-entra-cross-tenant-access.json" \
+            --github-summary --title "Subsidiary plan taken at merge (${{ github.sha }})" \
+            --json > "$PLAN_DIR/subsidiary-entra-cross-tenant-access.gate.json"
+          {
+            echo ""
+            echo "This exact plan file is what apply-subsidiary-cross-tenant-access will run after the gate."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azure-plan-subsidiary-entra-cross-tenant-access-${{ github.sha }}
+          path: ${{ env.PLAN_DIR }}/subsidiary-entra-cross-tenant-access.*
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
   subsidiary-gate:
     name: gate (subsidiary)
-    needs: [apply-corp-pim, apply-corp-enterprise-apps, apply-corp-automation, apply-corp-auth-methods, apply-corp-sub-example-prod-workloads, apply-corp-sub-example-prod-data-pipeline, apply-corp-sub-example-prod-orders-api, apply-corp-sub-example-dev-orders-api, plan-subsidiary-pim]
+    needs: [apply-corp-pim, apply-corp-enterprise-apps, apply-corp-cross-tenant-access, apply-corp-automation, apply-corp-auth-methods, apply-corp-sub-example-prod-workloads, apply-corp-sub-example-prod-data-pipeline, apply-corp-sub-example-prod-orders-api, apply-corp-sub-example-dev-orders-api, plan-subsidiary-pim, plan-subsidiary-cross-tenant-access]
     runs-on: ubuntu-latest
     # The "subsidiary" environment carries required reviewers and a wait timer
     # (Settings -> Environments -> subsidiary -> Deployment protection rules).
@@ -1144,6 +1302,9 @@ jobs:
                shows the expected change set and no destroys you did not intend.
             6. The authentication methods report (azure-auth-methods-corp-<sha>) shows the
                patches you expected and no held policyMigrationState difference.
+            7. The corp cross-tenant access plan showed only the partner entries you changed,
+               and the subsidiary plan artifact (azure-plan-subsidiary-entra-cross-tenant-access-<sha>)
+               names corp as its only partner.
           EOF
       - name: Documented wait
         env:
@@ -1195,3 +1356,46 @@ jobs:
           # A stale plan (state changed since merge) makes this fail. That is intended:
           # re-run the release so a fresh plan goes back through the gate.
           terragrunt apply -input=false -lock-timeout=5m "$PLAN_DIR/subsidiary-azure-pim-governance.tfplan"
+
+  # ---------------------------------------------------------------------------
+  apply-subsidiary-cross-tenant-access:
+    name: apply subsidiary/entra-cross-tenant-access
+    needs: [subsidiary-gate]
+    runs-on: ubuntu-latest
+    environment: subsidiary-apply
+    concurrency:
+      group: azure-cell-subsidiary-entra-cross-tenant-access
+      cancel-in-progress: false
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZ_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZ_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZ_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Install Terragrunt
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /usr/local/bin/terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64"
+          chmod +x /usr/local/bin/terragrunt
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZ_CLIENT_ID }}
+          tenant-id: ${{ vars.AZ_TENANT_ID }}
+          subscription-id: ${{ vars.AZ_SUBSCRIPTION_ID }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: azure-plan-subsidiary-entra-cross-tenant-access-${{ github.sha }}
+          path: ${{ env.PLAN_DIR }}
+      - name: terragrunt apply (merge-time plan)
+        working-directory: tenants/azure/subsidiary/entra-cross-tenant-access
+        run: |
+          set -euo pipefail
+          terragrunt init -input=false
+          # A stale plan (state changed since merge) makes this fail. That is intended:
+          # re-run the release so a fresh plan goes back through the gate.
+          terragrunt apply -input=false -lock-timeout=5m "$PLAN_DIR/subsidiary-entra-cross-tenant-access.tfplan"

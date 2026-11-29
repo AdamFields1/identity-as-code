@@ -161,7 +161,7 @@ variable "rules" {
   validation {
     condition = alltrue([
       for r in var.rules :
-      (r.user_identifier_type == "ATTRIBUTE") == (r.user_identifier_attribute != null && length(trimspace(coalesce(r.user_identifier_attribute, ""))) > 0)
+      (r.user_identifier_type == "ATTRIBUTE") == (r.user_identifier_attribute != null && length(trimspace(coalesce(r.user_identifier_attribute, " "))) > 0)
     ])
     error_message = "user_identifier_attribute is required when user_identifier_type is ATTRIBUTE and refused when it is IDENTIFIER. The API reads it only for ATTRIBUTE; with IDENTIFIER it would be dropped silently, which hides a mistake in the cell."
   }
@@ -245,7 +245,7 @@ variable "rules" {
     condition = alltrue(flatten([
       for r in var.rules : [
         for a in concat(r.app_include, r.app_exclude) :
-        a.type != "APP" || (a.id != null && length(trimspace(coalesce(a.id, ""))) > 0 && a.name == null)
+        a.type != "APP" || (a.id != null && length(trimspace(coalesce(a.id, " "))) > 0 && a.name == null)
       ]
     ]))
     error_message = "An APP entry carries a non-blank id and no name. The id is resolved by the calling stack from the application's label; a name on an APP entry would be dropped silently."
@@ -255,7 +255,7 @@ variable "rules" {
     condition = alltrue(flatten([
       for r in var.rules : [
         for a in concat(r.app_include, r.app_exclude) :
-        a.type != "APP_TYPE" || (a.name != null && length(trimspace(coalesce(a.name, ""))) > 0 && a.id == null)
+        a.type != "APP_TYPE" || (a.name != null && length(trimspace(coalesce(a.name, " "))) > 0 && a.id == null)
       ]
     ]))
     error_message = "An APP_TYPE entry carries a non-blank name and no id. An id on an APP_TYPE entry would be dropped silently."
@@ -286,7 +286,7 @@ variable "rules" {
 
   validation {
     condition = alltrue(flatten([
-      for r in var.rules : [for p in r.platform_include : (p.os_type == "OTHER") == (p.os_expression != null && length(trimspace(coalesce(p.os_expression, ""))) > 0)]
+      for r in var.rules : [for p in r.platform_include : (p.os_type == "OTHER") == (p.os_expression != null && length(trimspace(coalesce(p.os_expression, " "))) > 0)]
     ]))
     error_message = "platform_include.os_expression is required when os_type is OTHER and refused otherwise. The provider documents it as available only with OTHER; anywhere else it would be dropped silently."
   }

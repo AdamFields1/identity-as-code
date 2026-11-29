@@ -1,0 +1,38 @@
+title: Successful sign-in with a legacy authentication client
+id: 99999999-9999-9999-9999-999999999999
+status: experimental
+description: >
+  A sign-in succeeded from a client that cannot perform multi-factor
+  authentication: basic authentication for IMAP, POP, SMTP, Exchange
+  ActiveSync, or the older desktop protocols. Policy CA001 blocks these; it is
+  enforced in the subsidiary tenant and report-only in corp, so in corp this
+  rule is the evidence that decides when CA001 is promoted, and in the
+  subsidiary any hit is a policy gap. Password spray lands here because it is
+  the one place a correct password is enough.
+references:
+  - https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-block-legacy-authentication
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.credential_access
+  - attack.t1110.003
+  - attack.initial_access
+  - attack.t1078.004
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    clientAppUsed:
+      - 'Exchange ActiveSync'
+      - 'Exchange Web Services'
+      - 'IMAP4'
+      - 'POP3'
+      - 'SMTP'
+      - 'Authenticated SMTP'
+      - 'Other clients'
+    status.errorCode: 0
+  condition: selection
+falsepositives:
+  - A device in the legacy-devices exclusion group of CA003; that group is reviewed and this rule is how the review knows what still signs in
+level: medium

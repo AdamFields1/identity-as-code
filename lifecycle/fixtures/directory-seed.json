@@ -1,0 +1,142 @@
+{
+  "users": [
+    {
+      "externalId": "1001",
+      "userName": "pnatarajan",
+      "name": { "givenName": "Priya", "familyName": "Natarajan" },
+      "displayName": "Priya Natarajan",
+      "title": "Director of Platform Engineering",
+      "userType": "Employee",
+      "active": true,
+      "emails": [{ "value": "pnatarajan@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1001", "department": "Engineering" }
+    },
+    {
+      "externalId": "1002",
+      "userName": "dokafor",
+      "name": { "givenName": "Daniel", "familyName": "Okafor" },
+      "displayName": "Daniel Okafor",
+      "title": "Senior Software Engineer",
+      "userType": "Employee",
+      "active": true,
+      "emails": [{ "value": "dokafor@example.com", "type": "work", "primary": true }],
+      "phoneNumbers": [{ "value": "555-0100", "type": "work" }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1002", "department": "Support", "manager": { "value": "1001" } }
+    },
+    {
+      "externalId": "1005",
+      "userName": "akhan",
+      "name": { "givenName": "Aisha", "familyName": "Khan" },
+      "displayName": "Aisha Khan",
+      "title": "Controller",
+      "userType": "Employee",
+      "active": true,
+      "emails": [{ "value": "akhan@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1005", "department": "Finance", "manager": { "value": "1001" } }
+    },
+    {
+      "externalId": "1006",
+      "userName": "rchen",
+      "name": { "givenName": "Robert", "familyName": "Chen" },
+      "displayName": "Robert Chen",
+      "title": "Software Engineer",
+      "userType": "Employee",
+      "active": true,
+      "emails": [{ "value": "rchen@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1006", "department": "Engineering", "manager": { "value": "1002" } }
+    },
+    {
+      "externalId": "1007",
+      "userName": "mgarcia",
+      "name": { "givenName": "Megan", "familyName": "Garcia" },
+      "displayName": "Megan Garcia",
+      "title": "Associate Engineer",
+      "userType": "Employee",
+      "active": false,
+      "emails": [{ "value": "mgarcia@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1007", "department": "Support" }
+    },
+    {
+      "externalId": "1008",
+      "userName": "wzhang",
+      "name": { "givenName": "Wei", "familyName": "Zhang" },
+      "displayName": "Wei Zhang",
+      "title": "Marketing Analyst",
+      "userType": "Employee",
+      "active": true,
+      "emails": [{ "value": "wzhang@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1008", "department": "Marketing", "manager": { "value": "1009" } }
+    },
+    {
+      "externalId": "1009",
+      "userName": "srossi",
+      "name": { "givenName": "Sofia", "familyName": "Rossi" },
+      "displayName": "Sofia Rossi",
+      "title": "Marketing Director",
+      "userType": "Employee",
+      "active": true,
+      "emails": [{ "value": "srossi@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1009", "department": "Marketing", "manager": { "value": "1001" } }
+    },
+    {
+      "externalId": "1500",
+      "userName": "bwilliams",
+      "name": { "givenName": "Ben", "familyName": "Williams" },
+      "displayName": "Ben Williams",
+      "title": "Analyst",
+      "userType": "Employee",
+      "active": true,
+      "emails": [{ "value": "bwilliams@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "1500", "department": "Finance" }
+    },
+    {
+      "userName": "svc-backup",
+      "displayName": "Backup Service",
+      "userType": "Service",
+      "active": true
+    },
+    {
+      "externalId": "-2001",
+      "userName": "ohaddad",
+      "name": { "givenName": "Omar", "familyName": "Haddad" },
+      "displayName": "Omar Haddad",
+      "title": "Contract Developer",
+      "userType": "Contractor",
+      "active": true,
+      "emails": [{ "value": "ohaddad@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "-2001", "department": "Engineering", "manager": { "value": "1002" } }
+    },
+    {
+      "externalId": "-2002",
+      "userName": "epetrova",
+      "name": { "givenName": "Elena", "familyName": "Petrova" },
+      "displayName": "Elena Petrova",
+      "title": "Contract Designer",
+      "userType": "Contractor",
+      "active": true,
+      "emails": [{ "value": "epetrova@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "-2002", "department": "Marketing", "manager": { "value": "1009" } }
+    },
+    {
+      "externalId": "-2003",
+      "userName": "ksato",
+      "name": { "givenName": "Kenji", "familyName": "Sato" },
+      "displayName": "Kenji Sato",
+      "title": "Contract Tester",
+      "userType": "Contractor",
+      "active": true,
+      "emails": [{ "value": "ksato@example.com", "type": "work", "primary": true }],
+      "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "employeeNumber": "-2003", "department": "Engineering", "manager": { "value": "1002" } }
+    }
+  ],
+  "groups": [
+    { "displayName": "All Workforce", "members": ["1001", "1002", "1005", "1006", "1008", "1009", "1500", "-2001", "-2002", "-2003"] },
+    { "displayName": "Employees", "members": ["1001", "1002", "1005", "1006", "1008", "1009", "1500"] },
+    { "displayName": "Contractors", "members": ["-2001", "-2002", "-2003"] },
+    { "displayName": "Department - Engineering", "members": ["1001", "1006", "-2001", "-2003"] },
+    { "displayName": "Department - Support", "members": ["1002"] },
+    { "displayName": "Department - Finance", "members": ["1005", "1500"] },
+    { "displayName": "Department - Marketing", "members": ["1008", "1009", "-2002"] },
+    { "displayName": "VPN Users", "members": ["1002", "1005", "svc-backup"] }
+  ]
+}

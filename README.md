@@ -1,5 +1,56 @@
 # identity-as-code
 
+## Start here
+
+Identity configuration managed the same way as infrastructure: typed
+Terraform modules, deployable stacks, values-only tenant cells, and a
+release train that promotes every change from the first tenant to the gated
+one through a human approval. Four providers (Okta, Entra ID, Azure RBAC,
+AWS IAM Identity Center), one layout, and the reasoning written down.
+
+```mermaid
+flowchart LR
+  M["modules<br/>how one thing is built"] --> S["stacks<br/>what must change together"]
+  S --> C["cells<br/>where, and with which values"]
+  C --> T["release train<br/>first tenant, then the gated one"]
+  R["runbooks, a scheduled function, desired-state policies<br/>the governance that cannot be a resource"] -.-> T
+  L["repo_lint and plan_gate<br/>the repository's own rules, as programs"] -.-> T
+  W["lifecycle engine<br/>who exists, from the HCM feed, over SCIM"] -.-> C
+  D["detections<br/>what the logs say about each control"] -.-> T
+```
+
+Sixty seconds of reading, in this order:
+
+1. [Three layers](#three-layers): the whole design in three paragraphs.
+2. One stack, [`stacks/entra-conditional-access`](stacks/entra-conditional-access/README.md),
+   and the two rules it cannot break.
+3. One cell, [`tenants/azure/corp/entra-conditional-access/terragrunt.hcl`](tenants/azure/corp/entra-conditional-access/terragrunt.hcl):
+   values only, and not one GUID in it.
+4. One decision record, [ADR 0022](docs/adr/0022-upstream-identity-providers-are-values-and-public-keys.md):
+   Entra as the upstream identity provider for Okta, and why the admin
+   console is excluded from the routing rule in prod.
+5. The rules the repository enforces on itself, [`tools/repo_lint`](tools/repo_lint/README.md),
+   and the gate every plan passes through, [`tools/plan_gate`](tools/plan_gate/README.md).
+6. Who exists, as a program: [`lifecycle/`](lifecycle/README.md), the HCM feed in,
+   a plan out, SCIM writes on apply, and a name issued once against every
+   authority that holds one ([ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md)).
+7. A control and the detection that watches it: [`detections/`](detections/README.md),
+   Sigma rules with replayed evidence, where a change by the pipeline is a
+   declared change and the same change by anyone else is the finding
+   ([ADR 0024](docs/adr/0024-identity-detections-live-beside-the-controls-they-watch.md)).
+8. An acquisition, in phases, starting with the B2B perimeter as a cell
+   ([ADR 0025](docs/adr/0025-an-acquired-organization-is-integrated-in-phases-and-the-b2b-perimeter-is-the-first-cell.md)),
+   and the governance that cannot be a resource on AWS, as a scheduled function
+   ([ADR 0026](docs/adr/0026-identity-center-assignments-are-verified-from-both-sides-by-a-scheduled-function.md)).
+
+By the numbers: 43 modules, 22 stacks, 36 cells across 7 tenants and
+partitions, 9 runbooks and 1 scheduled function, 11 detection rules, 26 decision
+records, 318 Terraform files, every text file ASCII and every identifier a
+placeholder, checked by a program on every pull request. The rest of this
+document is the long form; the [Layout](#layout) tree is the map.
+
+## Overview
+
 Identity configuration managed the same way as infrastructure: typed Terraform
 modules, deployable stacks, values-only tenant cells, and a release train that
 promotes a change from the first tenant to the gated one through a human approval.
@@ -19,6 +70,18 @@ backup of their own source, and a watcher for their failures; and the one
 policy that cannot be a resource because the provider has none for it (the
 Entra authentication methods policy) is desired-state JSON enforced by a
 script in the release train and watched by a runbook.
+
+Upstream of every cell, the workforce lifecycle itself (who exists, under
+what name, in which groups, reporting to whom) runs as a program under
+`lifecycle/`: the HCM feed in, a plan in Terraform's words out, SCIM writes
+on apply, with account names issued once against every authority that
+holds one and a breaker in front of mass deactivation
+([ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md)).
+And because a control that is configured is a hope, the failure mode of each
+control that only a log can show has a detection beside it under
+`detections/`: Sigma rules with a case file of events each must fire on and
+stay quiet on, replayed on every pull request
+([ADR 0024](docs/adr/0024-identity-detections-live-beside-the-controls-they-watch.md)).
 
 This is a portfolio repository by Adam Fields. It exists to show design decisions and
 the reasoning behind them, not to be a feature-complete wrapper for any provider.
@@ -95,6 +158,7 @@ decision records carry the reasoning that the commits do not.
 | PIM eligible assignments for Entra groups, by group, role, and scope name | `modules/azure/pim-eligible-assignment` | `azurerm_pim_eligible_role_assignment` |
 | AWS IAM Identity Center gallery app: SAML, signing certificate, group assignments, SCIM provisioning | `modules/entra/aws-identity-center-app` | `azuread_application`, `azuread_service_principal`, `azuread_service_principal_token_signing_certificate`, `azuread_app_role_assignment`, `azuread_synchronization_secret`, `azuread_synchronization_job` |
 | SAML enterprise applications, gallery or custom, as a map: service principal in SAML mode with assignment required, an Entra-generated signing certificate with expiry mail, a claims mapping policy rendered from typed NameID and claim values, app roles to groups by name, optional SCIM provisioning, the tenant's SAML endpoints and each app's metadata URL as outputs | `modules/entra/saml-enterprise-app` | `azuread_application`, `azuread_service_principal`, `azuread_service_principal_token_signing_certificate`, `azuread_claims_mapping_policy`, `azuread_service_principal_claims_mapping_policy_assignment`, `azuread_app_role_assignment`, `azuread_synchronization_secret`, `azuread_synchronization_job` |
+| Cross-tenant access policy, the B2B perimeter: the default settings and every declared partner tenant owned in full (the four B2B sides with sorted targets, inbound trust, automatic user consent, the partner's inbound synchronization flag), groups and applications by display name, the partner's people by labelled id, a partner record a person creates once and the module refuses to plan without, and set-wise drift that reverts a portal edit on the next apply | `modules/entra/cross-tenant-access` | `msgraph_update_resource` (PATCH on the policy singletons), `terraform_data` |
 | Identity Center permission sets with partition-aware managed policies, inline policy, and boundary | `modules/aws/permission-set` | `aws_ssoadmin_permission_set`, `aws_ssoadmin_managed_policy_attachment`, `aws_ssoadmin_customer_managed_policy_attachment`, `aws_ssoadmin_permission_set_inline_policy`, `aws_ssoadmin_permissions_boundary_attachment` |
 | Identity Center account assignments parsed from `AWS-<PARTITION>-<accountId>-<PermissionSetName>` group names | `modules/aws/account-assignment` | `aws_ssoadmin_account_assignment` |
 | IAM service roles: trust from an allowlisted service, 12-digit accounts, or one GitHub repository by branch and environment; policies by name; boundary; instance profile for EC2 | `modules/aws/iam-service-role` | `aws_iam_role`, `aws_iam_role_policy_attachment`, `aws_iam_role_policy`, `aws_iam_instance_profile` |
@@ -105,6 +169,8 @@ decision records carry the reasoning that the commits do not.
 | CloudWatch Logs log groups under a named customer managed key, retention bounded to the values the API accepts and never "never expire" | `modules/aws/log-group` | `aws_cloudwatch_log_group` |
 | SSM Parameter Store namespaces: one SecureString placeholder per prefix under a named key, written once and never a secret | `modules/aws/ssm-parameter-namespace` | `aws_ssm_parameter` |
 | ECR repositories: immutable tags, scan on push, a customer managed key by ARN, two lifecycle rules, a repository policy that grants pull and push by role name and delete to nobody | `modules/aws/ecr-repository` | `aws_ecr_repository`, `aws_ecr_lifecycle_policy`, `aws_ecr_repository_policy` |
+| Scheduled Lambda functions: the package zipped from a repository directory at plan time, one invocation at a time, an encrypted dead-letter queue named for the function, environment under the caller's key, JSON logs to a group the caller created, tracing on, no VPC, a runtime allowlist, and environment keys that look like a secret refused | `modules/aws/scheduled-function` | `aws_lambda_function`, `aws_sqs_queue`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target`, `aws_lambda_permission` |
+| SNS report topics under a customer managed key, publishable by named roles and nothing else in the account, TLS only, with email subscriptions | `modules/aws/sns-topic` | `aws_sns_topic`, `aws_sns_topic_policy`, `aws_sns_topic_subscription` |
 | Automation account with one user-assigned identity per privilege tier, account variables, optional module assets | `modules/azure/automation-account` | `azurerm_automation_account`, `azurerm_user_assigned_identity`, `azurerm_automation_variable_string`, `azurerm_automation_variable_bool`, `azurerm_automation_module` |
 | Runbooks published from repository files, schedules, and job schedules with parameters | `modules/azure/automation-runbooks` | `azurerm_automation_runbook`, `azurerm_automation_schedule`, `azurerm_automation_job_schedule` |
 | Microsoft Graph application permissions for a managed identity, by name | `modules/entra/graph-app-role-grant` | `azuread_app_role_assignment` |
@@ -118,8 +184,9 @@ decision records carry the reasoning that the commits do not.
 | Subscription baseline: Defender for Cloud plans, activity log export to a Log Analytics workspace (found or created), initiative assignments by display name | `modules/azure/subscription-baseline` | `azurerm_security_center_subscription_pricing`, `azurerm_log_analytics_workspace`, `azurerm_monitor_diagnostic_setting`, `azurerm_subscription_policy_assignment` |
 | PIM activation settings of undeclared Azure pairs and Entra directory roles, group eligibility end dates, restricted-offer subscriptions, the runbooks' own source and job health | `automation/runbooks/*` on `automation/lib/Runbook.Common.ps1` | none: Graph, ARM, and Storage calls from Automation jobs, delivered by `stacks/azure-automation` |
 | Entra authentication methods policy (per-method state, targets, and settings; registration campaign; report suspicious activity; system-preferred MFA), groups by display name | `policies/entra/authentication-methods` with `scripts/Set-AuthenticationMethods.ps1` and `automation/runbooks/Invoke-AuthenticationMethodsDrift.ps1` | none: Graph `PATCH` on patch-only singletons; delivered as `azurerm_automation_variable_string` and a pipeline job |
+| Workforce joiners, movers, and leavers from the HCM feed: account names issued once against the directory, the ledger of every name ever issued, and the names downstream systems reserve; owned attributes and three managed groups kept current; leavers deactivated, never deleted; a converged run that reads `0 to create, 0 to update, 0 to deactivate` | `lifecycle/engine`, with `lifecycle/scim_server` as its test target | none: SCIM 2.0 calls to the directory of record; the name ledger is a file |
 
-Twelve platform stacks compose those modules into deployable units, with a cell in
+Thirteen platform stacks compose those modules into deployable units, with a cell in
 every tenant or partition of their family:
 
 | Stack | Composes | Cells |
@@ -130,6 +197,7 @@ every tenant or partition of their family:
 | `stacks/entra-app-registrations` | app registrations and service principals with a drift-detection import contract | `tenants/azure/corp/entra-app-registrations` |
 | `stacks/entra-enterprise-apps` | the Entra application catalog over SAML: gallery and custom enterprise applications as values, groups by name, with cross-map checks at plan (no display name, reply URL, or entity id on two apps; a provisioning token only for an app that provisions) | `tenants/azure/corp/entra-enterprise-apps` |
 | `stacks/entra-conditional-access` | named locations, authentication strengths, and Conditional Access policies | `tenants/azure/{corp,subsidiary}/entra-conditional-access` |
+| `stacks/entra-cross-tenant-access` | the B2B perimeter: the name lookups, then the live reads that decide drift and refuse a partner without a record, then the PATCHes of the default and of each partner, with the stack refusing this tenant's own id as a partner key | `tenants/azure/{corp,subsidiary}/entra-cross-tenant-access`, each the default in `terragrunt.hcl` and the partners in a `partners.hcl` fragment |
 | `stacks/entra-pim-governance` | role-assignable groups, PIM for groups policies, and Entra role eligibilities | `tenants/azure/{corp,subsidiary}/entra-pim-governance` |
 | `stacks/azure-rbac-roles` | custom role definitions only | `tenants/azure/corp/azure-rbac-roles` |
 | `stacks/azure-pim-governance` | PIM policies, then eligibilities, in that order | `tenants/azure/{corp,subsidiary}/azure-pim-governance` |
@@ -145,11 +213,12 @@ runbooks have not been rolled out to it; when they are, the cell is a copy of
 corp's with its own group names and mailbox. Nothing is stubbed to make the
 tenants look symmetrical.
 
-Eight more stacks are scoped to one account or one subscription rather than to a
+Nine more stacks are scoped to one account or one subscription rather than to a
 tenant, and are planned once per cell under `accounts/<account-name>/` or
 `subscriptions/<sub-name>/`, with each app cell one level down under `apps/`
 ([ADR 0017](docs/adr/0017-three-kinds-of-stack.md)): a baseline and a catalog
-for each cloud, and two app stacks for each.
+for each cloud, two app stacks for Azure, and three for AWS, the third a
+scheduled governance function.
 
 | Stack | Composes | Cells |
 |-------|----------|-------|
@@ -157,6 +226,7 @@ for each cloud, and two app stacks for each.
 | `stacks/aws-account-workloads` | the AWS catalog: service roles, then KMS keys, then S3 buckets, wired to each other by name and checked at plan | `tenants/aws/commercial/accounts/{example-prod,example-dev}/aws-account-workloads`, and one application's own entries in `tenants/aws/commercial/accounts/example-prod/apps/orders-api/catalog`, applied after the account's |
 | `stacks/apps/aws/payments-api` | two ECS task roles, a key, an artifacts bucket, an encrypted log group, and a SecureString parameter namespace, every name derived from the application and the environment | `tenants/aws/commercial/accounts/example-prod/apps/payments-api` |
 | `stacks/apps/aws/orders-api` | a key, then a task role, a task execution role, and an image publisher role trusted by one GitHub environment of one repository through OIDC, an ECR repository the execution role pulls from and the publisher pushes to, an encrypted log group, and a SecureString parameter namespace, every name derived from the application and the environment; no bucket, and the compute is left to the application's pipeline | `tenants/aws/commercial/accounts/{example-prod,example-dev}/apps/orders-api` |
+| `stacks/apps/aws/identity-center-drift` | the scheduled function that checks the Identity Center assignment convention from both sides: a role scoped to the instance, the identity store, and its own log group, queue, and topic; a key the role uses and CloudWatch Logs is granted on; the log group; the report topic only that role can publish to; and the function, zipped from `functions/identity-center-drift` at plan time, with its dead-letter queue and schedule (docs/adr/0026) | `tenants/aws/commercial/accounts/example-prod/apps/identity-center-drift`, in the account that administers the instance |
 | `stacks/azure-subscription-baseline` | a locked resource group and a Log Analytics workspace (or an existing workspace by name), then Defender plans, the activity log export, and initiative assignments | `tenants/azure/corp/subscriptions/{sub-example-prod,sub-example-dev}/azure-subscription-baseline` |
 | `stacks/azure-subscription-workloads` | the Azure catalog: resource groups, then managed identities, then key vaults and storage accounts, with data-plane roles granted to identities by key and to Entra groups by name | `tenants/azure/corp/subscriptions/sub-example-prod/azure-subscription-workloads` |
 | `stacks/apps/azure/data-pipeline` | a locked group, a federated identity, a vault, and a hierarchical-namespace lake with two containers, the identity granted on each, every name derived from the pipeline and the environment | `tenants/azure/corp/subscriptions/sub-example-prod/apps/data-pipeline` |
@@ -168,11 +238,11 @@ for each cloud, and two app stacks for each.
 identity-as-code/
   modules/
     okta/                       network-zone, session-policy, mfa-policy, password-policy, app-signon-policy, app-saml, app-oauth, idp-saml, idp-routing-rules
-    entra/                      app registration, SAML enterprise app, Conditional Access, PIM for groups, AWS Identity Center app, and Graph app role grant building blocks
+    entra/                      app registration, SAML enterprise app, Conditional Access, PIM for groups, AWS Identity Center app, Graph app role grant, and cross-tenant access (the B2B perimeter, through the Graph provider) building blocks
     azure/                      rbac-role-definition, pim-role-policy, pim-eligible-assignment, automation-account, automation-runbooks, workload-role-assignment, backup-storage,
                                 resource-group, managed-identity, key-vault, container-registry, storage-account, subscription-baseline
     aws/                        permission-set, account-assignment, iam-service-role, kms-key, s3-bucket, account-hardening, cloudtrail,
-                                log-group, ssm-parameter-namespace, ecr-repository
+                                log-group, ssm-parameter-namespace, ecr-repository, scheduled-function, sns-topic
   stacks/                       units of deployment: compose modules, resolve names to IDs
     okta-config/
     okta-applications/          the Okta catalog: app sign-on policies, SAML and OIDC apps as values (docs/adr/0020)
@@ -180,6 +250,7 @@ identity-as-code/
     entra-app-registrations/
     entra-enterprise-apps/      the Entra catalog: SAML enterprise applications, gallery or custom, as values (docs/adr/0021)
     entra-conditional-access/
+    entra-cross-tenant-access/  the B2B perimeter: the default cross-tenant access settings and the partner tenants as values, through the Graph provider (docs/adr/0025)
     entra-pim-governance/
     entra-aws-federation/
     azure-rbac-roles/
@@ -193,6 +264,7 @@ identity-as-code/
     apps/                       app stacks, one application's composition each, values-only cells (docs/adr/0017)
       aws/payments-api/
       aws/orders-api/           the container pair: registry, runtime and publisher identities, secrets, logs, no compute (docs/adr/0019)
+      aws/identity-center-drift/  the scheduled function that checks Identity Center assignments from both sides: role, key, log group, report topic, function (docs/adr/0026)
       azure/data-pipeline/
       azure/orders-api/         the same shape in Azure's words (docs/adr/0019)
   automation/
@@ -243,6 +315,9 @@ identity-as-code/
           saml-apps.hcl         fragment: the saml_apps map, a gallery app and a custom app, values only
         entra-aws-federation/terragrunt.hcl
         entra-conditional-access/terragrunt.hcl
+        entra-cross-tenant-access/
+          terragrunt.hcl        the root include, the one labeled fragment include, the source, and the default: deny by default in both directions
+          partners.hcl          fragment: the partners map, the subsidiary and the acquired organization in its coexistence phase (docs/adr/0025)
         entra-pim-governance/terragrunt.hcl
         subscriptions/          subscription-scoped cells, addressed by a locator, never by a value (docs/adr/0017)
           sub-example-prod/
@@ -265,6 +340,9 @@ identity-as-code/
       subsidiary/
         azure-pim-governance/terragrunt.hcl
         entra-conditional-access/terragrunt.hcl
+        entra-cross-tenant-access/
+          terragrunt.hcl        the same deny-by-default
+          partners.hcl          corp as the only partner; outside collaboration is confined to corp
         entra-pim-governance/terragrunt.hcl
     aws/                        one directory per partition, one cell per stack inside it
       root.hcl                  S3 state per partition, aws provider generation from the locators (allowed_account_ids and the account's profile), adoption hook
@@ -281,6 +359,7 @@ identity-as-code/
               kms-keys.hcl      fragment: the kms_keys map
               s3-buckets.hcl    fragment: the buckets map
             apps/               app cells, one directory per application (docs/adr/0017)
+              identity-center-drift/terragrunt.hcl  the function's cell, in the instance's administrator account: the declared permission sets and the report address
               payments-api/terragrunt.hcl
               orders-api/
                 terragrunt.hcl  the app cell
@@ -307,6 +386,18 @@ identity-as-code/
   tools/                        CI and repository tooling: Python 3.11+, standard library only, tested with pytest (docs/adr/0018)
     plan_gate/                  plan_gate.py: holds a plan's JSON to a profile (adoption, convergence, scoped-replace, report)
     repo_lint/                  repo_lint.py (the rules this README and the ADRs state, as checks) and cells.py (cell discovery, selection, and waves)
+  functions/                    AWS Lambda functions this repository deploys, as automation/ holds the Azure runbooks (docs/adr/0026)
+    identity-center-drift/      rules.py (the convention, checked from both sides, pure) and handler.py (collect through boto3, evaluate, log, metric, publish)
+    tests/                      pytest with fake clients: every finding code, pagination, the metric record, the handler end to end
+  lifecycle/                    the workforce lifecycle as a program: the HCM feed in, a plan out, SCIM writes on apply (docs/adr/0023)
+    engine/                     feed reader and its refusals, name issuance against every authority, attribute ownership, the planner and its breaker, the SCIM client, the ordered apply, the CLI
+    scim_server/                an in-memory SCIM 2.0 server: the engine's test target, runnable as a fixture, no token no start
+    fixtures/                   two days of HCM feed, the name ledger, the reserved names, and the directory seed that tell one story
+    tests/                      pytest: every refusal, every state, the server, and both days end to end through the client and the command line
+  detections/                   identity detections as code: Sigma rules beside the controls they watch, with replayed evidence (docs/adr/0024)
+    sigma/                      one rule per file under entra/ and okta/, each naming the control it watches and the pipeline identity that is not a finding
+    harness/                    sigma.py (load, validate, compile the Sigma subset) and replay.py (check the cases, match a file, lint the rules); PyYAML is the one dependency
+    tests/                      pytest for the harness, and cases/: one JSON file per rule with the events it must fire on and stay quiet on
   docs/                         architecture diagrams and decision records
 ```
 
@@ -725,6 +816,50 @@ cell is applied on merge. The recommended practice is to land role definitions
 in their own pull request first and use them in the next one; where that is not
 practical, name the expected red plan in the pull request description.
 
+**The workforce lifecycle is a program, and the HCM feed is its only source of
+who exists.** Joiners, movers, and leavers are planned from the feed against a
+snapshot of the directory, listed and counted before anything is written, and
+applied managers-first over SCIM. An account name is issued once, against the
+directory, the ledger of every name ever issued, and the names downstream
+systems reserve, so a new hire's first login and first mailbox agree; a
+departed name is never reissued; a rehire gets theirs back. Nobody is
+deactivated for being absent from the feed, nothing is deleted, and a plan that
+would deactivate more than a stated share of the directory refuses itself. See
+[ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md).
+
+**Detections live beside the controls they watch.** Each Sigma rule under
+`detections/sigma` names the policy, stack, runbook, or decision record it is
+the evidence for, and four of them draw the line this repository draws
+everywhere: a change made by the release train's identity is a declared change
+with a plan artifact behind it, and the same change by anyone else is the
+finding. Every rule has a case file of events it must fire on and events it
+must stay quiet on, and a harness replays them on every pull request, so a
+rule here is one that has run, not a sentence somebody once believed. See
+[ADR 0024](docs/adr/0024-identity-detections-live-beside-the-controls-they-watch.md).
+
+**An acquired organization is integrated in phases, and the B2B perimeter is
+the first cell.** Coexistence first: one partner entry in the cross-tenant
+access cell, naming the one group of theirs that may come in, the one or two
+applications it may reach, the one group of ours that may go out, and whether
+their MFA and devices are trusted, against a default that is deny in both
+directions. Then convergence, through the catalogs and the federation cells
+that already exist; then consolidation, through the lifecycle engine and its
+ledger of names. The policy is written through the Graph provider, owned in
+full, compared as sets so Graph's ordering is nothing and a portal edit is a
+diff, and the partner record is the one thing a person creates, once. See
+[ADR 0025](docs/adr/0025-an-acquired-organization-is-integrated-in-phases-and-the-b2b-perimeter-is-the-first-cell.md).
+
+**Identity Center assignments are verified from both sides by a scheduled
+function.** Terraform writes assignments from group names and the plan checks
+what the plan can; what the instance holds that the cell did not say (an
+assignment made in the console, a permission set created by hand, a user
+assigned directly, a convention group with no assignment yet) is read daily by
+a Lambda function in the instance's administrator account, as a role scoped to
+the instance, the store, and its own log, queue, and topic, and reported as a
+structured log line, a metric, and a message. It is the runbook pattern in
+AWS's words, and the function stack is the shape the repository lacked. See
+[ADR 0026](docs/adr/0026-identity-center-assignments-are-verified-from-both-sides-by-a-scheduled-function.md).
+
 ## How to use it
 
 Prerequisites: Terraform 1.9 or later and Terragrunt 0.77 or later. For the Okta
@@ -863,9 +998,11 @@ zero-change gate applied to an object Terraform cannot hold.
 
 ## Deliberately out of scope
 
-- Users and group memberships. The directory of record owns those. Every stack
-  looks groups up by name; only the Entra PIM stack creates groups, and only the
-  role-assignable ones it governs.
+- Users and group memberships, in the stacks. The directory of record holds
+  them and `lifecycle/` is the program that keeps the owned attributes and the
+  three managed groups of every worker in step with the HCM (ADR 0023); every
+  stack looks groups up by name, and only the Entra PIM stack creates groups,
+  and only the role-assignable ones it governs.
 - Okta authorization servers, scopes, claims, and token lifetimes (a later
   catalog); SWA, bookmark, and basic-auth apps; user profile mappings; and
   the apps' own provisioning of users and groups into the vendor. The
@@ -1196,6 +1333,59 @@ Python against the real `cells.py` output, because `jq` was not on the
 workstation), and the step summary and pull request comment the plan gate
 writes; every workflow file parses as YAML and was reviewed by reading, not
 run.
+
+The lifecycle engine (`lifecycle/`) was written without a live SCIM target.
+Its 54 tests run offline against the in-memory SCIM server in the same tree,
+on a loopback port per test: every refusal the feed reader states, the
+candidate order and every authority of the naming module, the attribute diff,
+each state of the planner and the breaker, the server's filters, PATCH
+operations, uniqueness, pagination, and bearer authentication, and both days of
+the fixture story end to end through the client and through the command line
+with its exit codes; `lifecycle-tests` runs them on Ubuntu and Windows and
+then plans the fixture offline and checks the numbers this README states. What
+only a real target can confirm: its rate limits, ETag concurrency, and the
+exact shape it returns for `active` and the enterprise extension.
+
+The detections (`detections/`) were written from the Microsoft Graph and Okta
+System Log documentation, not captured from a live source. The 41 case events
+are hand-written in the documented shapes with placeholder identifiers, and
+`detections-tests` lints the eleven rules, replays every case, and runs the
+harness tests on every pull request. What only a live source confirms: the
+exact activity strings Microsoft emits, whether an export carries error codes
+as numbers or strings (the matcher accepts both), and the volume behind each
+rule's level.
+
+The cross-tenant access module and stack (`modules/entra/cross-tenant-access`,
+`stacks/entra-cross-tenant-access`) were written with Terraform 1.16 available:
+both pass `terraform init -backend=false` and `terraform validate` against the
+pinned providers (azuread 3.10.0, azurerm 4.81.0, Microsoft/msgraph 0.6.0,
+recorded in the committed `.terraform.lock.hcl` files), and the module carries
+a committed `terraform test` suite under `tests/` that runs against mocked
+providers: one accepted shape asserting sorted targets, Graph's attribute
+names, the sentinels, explicit null for inheritance, the synchronization flag,
+the partner record check, and the drift output, and eight refusals (an access
+value outside the two, the all sentinel beside named targets, a side with no
+target, local groups on an inbound side, a partner key that is not a GUID, two
+partners with one name, an external id without a label, and a partner whose
+record does not exist). Both cells render through `cells.py` as platform cells
+in their tenant's wave. What only a live tenant can confirm: that the second
+plan after the first apply reads no change against Graph's own target order,
+that a portal edit shows as drift and is reverted, and that the identity
+synchronization object exists before its flag is written.
+
+The function stack (`modules/aws/scheduled-function`, `modules/aws/sns-topic`,
+`stacks/apps/aws/identity-center-drift`) was written with Terraform 1.16
+available: the two modules and the stack pass `terraform init -backend=false`
+and `terraform validate` against the pinned providers (aws 6.74.0, archive
+2.8.1, recorded in the committed `.terraform.lock.hcl` files), and checkov
+passes with the two skips the function module states inline. The function's
+code (`functions/identity-center-drift`) is tested offline with fake Identity
+Center and identity store clients, every finding code from both directions and
+the handler end to end with a fake boto3, by `functions-tests`. The cell
+renders through `cells.py` as an app cell in the account's wave. What only a
+live account can confirm: that the Identity Center and identity store APIs
+accept the role's resource-scoped grants as documented, that the first run's
+embedded-metric line becomes metrics, and the subscription confirmation.
 
 ## License
 

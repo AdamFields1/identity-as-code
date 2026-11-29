@@ -1,0 +1,34 @@
+title: Conditional Access policy changed outside the pipeline
+id: 66666666-6666-6666-6666-666666666666
+status: experimental
+description: >
+  A Conditional Access policy was created, updated, or deleted by an identity
+  other than the release train's. Every policy in this estate is declared in a
+  tenant cell and applied by the entra-conditional-access stack, so a change
+  from anywhere else is either drift that the next plan will revert, or the
+  first move of an attacker with Conditional Access Administrator: adding
+  themselves to an exclusion, switching a policy to report-only, or deleting
+  the legacy authentication block.
+references:
+  - https://learn.microsoft.com/en-us/entra/identity/conditional-access/overview
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.defense_evasion
+  - attack.t1556.009
+logsource:
+  product: azure
+  service: auditlogs
+detection:
+  selection:
+    result: success
+    activityDisplayName:
+      - 'Add conditional access policy'
+      - 'Update conditional access policy'
+      - 'Delete conditional access policy'
+  filter_pipeline:
+    initiatedBy.app.servicePrincipalId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+  condition: selection and not filter_pipeline
+falsepositives:
+  - A change made in the portal during an incident, which the next plan of the cell shows as a diff and a pull request then declares or reverts
+level: high

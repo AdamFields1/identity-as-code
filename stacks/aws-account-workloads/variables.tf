@@ -11,6 +11,10 @@
 # the modules discover the rest with data sources.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/aws/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "region" {
   description = "Region the provider talks to and every bucket and key in this cell is created in, for example us-east-1 or us-gov-west-1. Supplied by tenants/aws/root.hcl from the partition locator; a cell that sets it wins."
   type        = string

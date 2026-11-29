@@ -1,0 +1,33 @@
+title: PIM role setting changed outside the pipeline
+id: 88888888-8888-8888-8888-888888888888
+status: experimental
+description: >
+  The activation settings of a directory role (maximum duration, MFA on
+  activation, justification, approval) were changed by an identity other than
+  the release train's. The settings are declared per role in the Entra PIM
+  stack and the drift runbook compares them nightly, so a hand change is
+  either a gap the next plan closes or an attacker lengthening the activation
+  window and removing the approval before activating the role they were
+  eligible for.
+references:
+  - https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-change-default-settings
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.privilege_escalation
+  - attack.t1098.003
+  - attack.defense_evasion
+logsource:
+  product: azure
+  service: auditlogs
+detection:
+  selection:
+    loggedByService: PIM
+    activityDisplayName: 'Update role setting in PIM'
+    result: success
+  filter_pipeline:
+    initiatedBy.app.servicePrincipalId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+  condition: selection and not filter_pipeline
+falsepositives:
+  - The drift runbook correcting a setting back to the baseline, which runs on its own managed identity; add that identity as a second named filter when the runbook is turned from report to enforce
+level: high

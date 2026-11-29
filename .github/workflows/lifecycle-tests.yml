@@ -1,0 +1,89 @@
+# The lifecycle engine's tests (docs/adr/0023).
+#
+# Offline: the suite starts the in-memory SCIM server from lifecycle/scim_server
+# on a loopback port per test and talks to it over HTTP, so this job needs no
+# tenant, no credential, and no network past pip. contents: read is the whole
+# permission set. Standard library only; pytest is installed because the
+# suite runs under it.
+#
+# Two runners, because the engine and the server are meant to run from a
+# workstation of either kind and the socket and path behaviour differ.
+
+name: lifecycle-tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lifecycle/**"
+      - ".github/workflows/lifecycle-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lifecycle/**"
+      - ".github/workflows/lifecycle-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lifecycle-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: pytest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python -m pip install --disable-pip-version-check "pytest>=8,<10"
+
+      - name: Run the suite
+        run: python -m pytest lifecycle/tests -q
+
+      - name: Plan the fixture offline
+        # The command line against a saved snapshot: no server, no token, and a
+        # plan that must read the numbers the README states.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'EOF'
+          import json, sys
+          sys.path.insert(0, ".")
+          from lifecycle.engine.plan import DirectorySnapshot
+          from lifecycle.scim_server.server import Store
+          store = Store()
+          store.seed(json.load(open("lifecycle/fixtures/directory-seed.json", encoding="utf-8")))
+          total, users = store.list_users(None, 1, 200)
+          total, groups = store.list_groups(None, 1, 200)
+          names = {str(g["id"]): g["displayName"] for g in groups}
+          members = {}
+          for g in groups:
+              for m in g.get("members", []):
+                  members.setdefault(m["value"], set()).add(g["displayName"])
+          from lifecycle.engine.plan import DirectoryUser
+          snapshot = DirectorySnapshot(
+              users=[DirectoryUser(u["id"], u.get("externalId"), u["userName"], bool(u["active"]), u, frozenset(members.get(u["id"], set()))) for u in users],
+              groups={g["displayName"]: g["id"] for g in groups},
+          )
+          json.dump(snapshot.to_document(), open("snapshot.json", "w", encoding="utf-8"))
+          EOF
+          cp lifecycle/fixtures/username-history.json ledger.json
+          python -m lifecycle.engine.run plan \
+            --feed lifecycle/fixtures/hcm-feed.json --ledger ledger.json \
+            --reserved lifecycle/fixtures/reserved-names.json \
+            --directory snapshot.json --quiet | tee plan.txt
+          grep -q "5 to create, 1 to update, 1 to reactivate, 2 to deactivate; 6 unchanged" plan.txt

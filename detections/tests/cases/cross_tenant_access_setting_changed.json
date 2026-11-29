@@ -1,0 +1,48 @@
+{
+  "rule": "cross_tenant_access_setting_changed",
+  "events": [
+    {
+      "expect": true,
+      "note": "a partner added by a person in the portal",
+      "event": {
+        "category": "Policy",
+        "result": "success",
+        "activityDisplayName": "Add a partner to cross-tenant access setting",
+        "activityDateTime": "2026-11-29T17:00:00Z",
+        "loggedByService": "Core Directory",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com", "ipAddress": "203.0.113.21" }, "app": null },
+        "targetResources": [ { "id": "22222222-2222-2222-2222-222222222222", "displayName": "Partner tenant", "type": "Policy" } ]
+      }
+    },
+    {
+      "expect": true,
+      "note": "a partner's inbound settings changed by a person",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Update a partner cross-tenant access setting",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com" }, "app": null },
+        "targetResources": [ { "id": "22222222-2222-2222-2222-222222222222", "type": "Policy" } ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "the same change applied by the release train's identity",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Update a partner cross-tenant access setting",
+        "initiatedBy": { "user": null, "app": { "appId": "dddddddd-dddd-dddd-dddd-dddddddddddd", "displayName": "identity-pipeline", "servicePrincipalId": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" } },
+        "targetResources": [ { "id": "22222222-2222-2222-2222-222222222222", "type": "Policy" } ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "an unrelated policy update",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Update policy",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com" }, "app": null },
+        "targetResources": [ { "displayName": "Default Policy", "type": "Policy" } ]
+      }
+    }
+  ]
+}

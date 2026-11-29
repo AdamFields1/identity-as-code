@@ -7,6 +7,10 @@
 # discover the subscription from the provider.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/azure/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "tenant_id" {
   description = "Entra tenant ID the providers authenticate to. Supplied by tenants/azure/root.hcl from ARM_TENANT_ID, never typed into a cell."
   type        = string
@@ -17,6 +21,10 @@ variable "tenant_id" {
   }
 }
 
+# Consumed by the Terragrunt-generated provider block (tenants/azure/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "subscription_id" {
   description = "The subscription this baseline applies to. Required in practice because every resource here is subscription-scoped; supplied by tenants/azure/root.hcl from the subscription.hcl locator above the cell, or from ARM_SUBSCRIPTION_ID for a tenant-wide cell."
   type        = string
@@ -134,7 +142,7 @@ variable "log_analytics_workspace" {
   }
 
   validation {
-    condition     = var.log_analytics_workspace.resource_group_name == null || length(trimspace(coalesce(var.log_analytics_workspace.resource_group_name, ""))) > 0
+    condition     = var.log_analytics_workspace.resource_group_name == null || length(trimspace(coalesce(var.log_analytics_workspace.resource_group_name, " "))) > 0
     error_message = "log_analytics_workspace.resource_group_name must not be blank when set."
   }
 }

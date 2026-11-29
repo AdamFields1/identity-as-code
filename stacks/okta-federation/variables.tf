@@ -248,8 +248,8 @@ variable "routing_rules" {
       for r in var.routing_rules : [
         for a in concat(r.app_include, r.app_exclude) :
         contains(["APP", "APP_TYPE"], a.type)
-        && (a.type != "APP" || (a.label != null && length(trimspace(coalesce(a.label, ""))) > 0 && a.name == null))
-        && (a.type != "APP_TYPE" || (a.name != null && length(trimspace(coalesce(a.name, ""))) > 0 && a.label == null))
+        && (a.type != "APP" || (a.label != null && length(trimspace(coalesce(a.label, " "))) > 0 && a.name == null))
+        && (a.type != "APP_TYPE" || (a.name != null && length(trimspace(coalesce(a.name, " "))) > 0 && a.label == null))
       ]
     ]))
     error_message = "Every app_include and app_exclude entry is type APP with a non-blank label and no name, or type APP_TYPE with a non-blank name and no label. The label is what the stack resolves to the application's id; a name on an APP entry or a label on an APP_TYPE entry would be dropped silently."

@@ -1,0 +1,55 @@
+# The AWS functions' tests (docs/adr/0026).
+#
+# Offline: the Identity Center and identity store clients are fakes in the
+# tests, boto3 is not installed, and nothing is called. contents: read is
+# the whole permission set. pytest is installed because the suite runs
+# under it.
+
+name: functions-tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - ".github/workflows/functions-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - ".github/workflows/functions-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: functions-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: pytest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python -m pip install --disable-pip-version-check "pytest>=8,<10"
+
+      - name: Run the suite
+        run: python -m pytest functions/tests -q
+
+      - name: The function imports without boto3
+        # The runtime provides boto3; the module must not need it to import,
+        # which is what keeps rules.py testable and the package free of a
+        # vendored SDK.
+        run: |
+          set -euo pipefail
+          python -c "import sys; sys.path.insert(0, 'functions/identity-center-drift'); import handler, rules; print('imports clean')"

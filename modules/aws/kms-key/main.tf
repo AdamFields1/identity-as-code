@@ -100,6 +100,16 @@ locals {
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "key" {
+  # checkov:skip=CKV_AWS_109:This is a KMS key policy, not an identity policy.
+  # Inside a key policy Resource "*" means this key and nothing else, and
+  # the account root statement with kms:* is the one AWS requires so the key
+  # cannot be orphaned by deleting the roles it names (the README says so).
+  # The three IAM policy checks evaluate the document as if it were attached
+  # to a principal, which it never is.
+  # checkov:skip=CKV_AWS_111:Same document, same reason: a key policy, where
+  # "*" is this key.
+  # checkov:skip=CKV_AWS_356:Same document, same reason: a key policy, where
+  # "*" is this key.
   for_each = var.keys
 
   # The statement that keeps the key manageable. Never conditional.

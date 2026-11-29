@@ -25,6 +25,7 @@ flowchart LR
       EAI[aws-identity-center-app]
       ESA[saml-enterprise-app]
       EGG[graph-app-role-grant]
+      ECT[cross-tenant-access]
     end
     subgraph mazure["modules/azure"]
       ARD[rbac-role-definition]
@@ -52,6 +53,8 @@ flowchart LR
       WLG[log-group]
       WPN[ssm-parameter-namespace]
       WER[ecr-repository]
+      WSF[scheduled-function]
+      WSN[sns-topic]
     end
   end
 
@@ -62,6 +65,7 @@ flowchart LR
     SEA[entra-app-registrations]
     SEE[entra-enterprise-apps]
     SEC[entra-conditional-access]
+    SXT[entra-cross-tenant-access]
     SEP[entra-pim-governance]
     SEF[entra-aws-federation]
     SAR[azure-rbac-roles]
@@ -72,6 +76,7 @@ flowchart LR
     SAW[aws-account-workloads]
     SPA["apps/aws/payments-api"]
     SOA["apps/aws/orders-api"]
+    SID["apps/aws/identity-center-drift"]
     SSB[azure-subscription-baseline]
     SSW[azure-subscription-workloads]
     SDP["apps/azure/data-pipeline"]
@@ -126,6 +131,24 @@ flowchart LR
     ACCT["commercial/accounts/*/*"]
   end
 
+  subgraph functions["functions (Python on Lambda, zipped by the stack at plan time; docs/adr/0026)"]
+    FUN["identity-center-drift\nrules.py, handler.py"]
+  end
+
+  subgraph lifecycle["lifecycle (Python, standard library; the HCM feed in, SCIM writes out; docs/adr/0023)"]
+    HCM[("HCM feed\n(fixtures/hcm-feed.json)")]
+    LEN["engine\nfeed, naming, attributes, plan, apply"]
+    LDG[("name ledger\n(fixtures/username-history.json)")]
+    RSV[("reserved names\n(fixtures/reserved-names.json)")]
+    SCM["scim_server\n(the test target; any SCIM 2.0 directory in production)"]
+  end
+
+  subgraph detections["detections (Sigma rules beside the controls they watch; docs/adr/0024)"]
+    SIG["sigma/entra, sigma/okta\neleven rules, each naming its control"]
+    HAR["harness\nsigma.py, replay.py"]
+    CAS[("tests/cases\none file per rule: fire and stay quiet")]
+  end
+
   subgraph tools["tools (Python, standard library; runs on a runner or a workstation, never in a tenant)"]
     PGT[plan_gate]
     RLT["repo_lint\ncells"]
@@ -141,6 +164,15 @@ flowchart LR
     RL[repo-lint]
   end
 
+  SIG --> HAR
+  CAS --> HAR
+  SEC -.->|the control a rule watches| SIG
+  SEP -.->|the control a rule watches| SIG
+  SOF -.->|the control a rule watches| SIG
+  HCM --> LEN
+  LDG <--> LEN
+  RSV --> LEN
+  LEN -->|SCIM| SCM
   NZ --> SO
   SP --> SO
   MP --> SO
@@ -152,6 +184,7 @@ flowchart LR
   IDR --> SOF
   EAR --> SEA
   ECA --> SEC
+  ECT --> SXT
   ESG --> SEP
   EPP --> SEP
   EPE --> SEP
@@ -196,6 +229,12 @@ flowchart LR
   WER --> SOA
   WLG --> SOA
   WPN --> SOA
+  WSR --> SID
+  WKK --> SID
+  WLG --> SID
+  WSN --> SID
+  WSF --> SID
+  FUN -.->|zipped| SID
   WAH --> SAB
   WKK --> SAB
   WS3 --> SAB

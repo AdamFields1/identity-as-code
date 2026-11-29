@@ -1,0 +1,30 @@
+title: Successful device code sign-in in Entra ID
+id: 11111111-1111-1111-1111-111111111111
+status: experimental
+description: >
+  A sign-in completed through the OAuth 2.0 device authorization grant. In this
+  estate the device code flow is blocked by Conditional Access through the
+  authentication flows condition, so a success is either a gap in that policy
+  or a user in its exclusion group. The flow is the one phishing kits use to
+  turn a code a user pasted into a refresh token on the attacker's machine,
+  which is why a success and not an attempt is the signal.
+references:
+  - https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-authentication-flows
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.initial_access
+  - attack.t1566.002
+  - attack.credential_access
+  - attack.t1528
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    authenticationProtocol: deviceCode
+    status.errorCode: 0
+  condition: selection
+falsepositives:
+  - A device code pilot that Conditional Access excludes on purpose; the exclusion group, not this rule, is where that decision lives, and the rule should keep firing so the exclusion is reviewed
+level: high

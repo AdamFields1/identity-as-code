@@ -1,0 +1,29 @@
+title: Break-glass account sign-in attempt
+id: 77777777-7777-7777-7777-777777777777
+status: stable
+description: >
+  Any sign-in attempt, successful or not, by one of the emergency access
+  accounts. These accounts are excluded from every Conditional Access policy by
+  construction (ADR 0007), so nothing else in the tenant notices them. They are
+  used on purpose a few times a year, during an outage of the identity
+  provider's own controls, and each use is a conversation. A failure is as
+  interesting as a success: somebody is trying the one door that does not lock.
+references:
+  - https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.initial_access
+  - attack.t1078.004
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    userPrincipalName:
+      - 'breakglass1@example.com'
+      - 'breakglass2@example.com'
+  condition: selection
+falsepositives:
+  - The quarterly sign-in test of both accounts, which is scheduled and announced before it happens
+level: critical

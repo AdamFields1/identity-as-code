@@ -1,0 +1,61 @@
+{
+  "rule": "device_code_sign_in_succeeded",
+  "events": [
+    {
+      "expect": true,
+      "note": "a device code sign-in that completed",
+      "event": {
+        "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+        "createdDateTime": "2026-11-29T14:02:11Z",
+        "userPrincipalName": "dokafor@example.com",
+        "userId": "11111111-1111-1111-1111-111111111111",
+        "appId": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+        "appDisplayName": "Command line tooling",
+        "ipAddress": "203.0.113.10",
+        "clientAppUsed": "Mobile Apps and Desktop clients",
+        "authenticationProtocol": "deviceCode",
+        "conditionalAccessStatus": "notApplied",
+        "isInteractive": true,
+        "status": { "errorCode": 0, "failureReason": "Other." },
+        "location": { "city": "Denver", "countryOrRegion": "US" }
+      }
+    },
+    {
+      "expect": false,
+      "note": "the same flow blocked by Conditional Access (53003)",
+      "event": {
+        "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+        "createdDateTime": "2026-11-29T14:05:40Z",
+        "userPrincipalName": "dokafor@example.com",
+        "appDisplayName": "Command line tooling",
+        "ipAddress": "203.0.113.10",
+        "authenticationProtocol": "deviceCode",
+        "conditionalAccessStatus": "failure",
+        "status": { "errorCode": 53003, "failureReason": "Access has been blocked by Conditional Access policies. The access policy does not allow token issuance." }
+      }
+    },
+    {
+      "expect": false,
+      "note": "an ordinary authorization code sign-in",
+      "event": {
+        "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+        "createdDateTime": "2026-11-29T14:06:02Z",
+        "userPrincipalName": "akhan@example.com",
+        "appDisplayName": "Office 365 Exchange Online",
+        "ipAddress": "203.0.113.11",
+        "authenticationProtocol": "authorizationCode",
+        "conditionalAccessStatus": "success",
+        "status": { "errorCode": 0, "failureReason": "Other." }
+      }
+    },
+    {
+      "expect": false,
+      "note": "the error code arrives as a string on some exports; zero is still success, but this one is not zero",
+      "event": {
+        "userPrincipalName": "dokafor@example.com",
+        "authenticationProtocol": "deviceCode",
+        "status": { "errorCode": "50199" }
+      }
+    }
+  ]
+}

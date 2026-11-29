@@ -20,7 +20,7 @@ variable "principal_display_name" {
   }
 
   validation {
-    condition     = var.principal_display_name == null || length(trimspace(var.principal_display_name)) > 0
+    condition     = var.principal_display_name == null ? true : length(trimspace(var.principal_display_name)) > 0
     error_message = "principal_display_name must not be empty when set."
   }
 }

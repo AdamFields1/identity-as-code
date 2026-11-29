@@ -1,0 +1,35 @@
+title: Okta identity provider created or changed outside the pipeline
+id: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+status: experimental
+description: >
+  An identity provider was created, updated, or activated in the Okta org by an
+  actor other than the release train's. The org's identity providers are
+  declared in the okta-federation cell (ADR 0022): Entra as the upstream SAML
+  identity provider, and nothing else. A new identity provider is a second
+  issuer the org will trust, which is the quietest way to add an account that
+  signs in without a password this org knows about; a change to the existing
+  one can swap the signing certificate or widen the subject filter.
+references:
+  - https://developer.okta.com/docs/reference/api/event-types/
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.persistence
+  - attack.t1484.002
+  - attack.defense_evasion
+logsource:
+  product: okta
+  service: okta
+detection:
+  selection:
+    eventType:
+      - 'system.idp.lifecycle.create'
+      - 'system.idp.lifecycle.update'
+      - 'system.idp.lifecycle.activate'
+    outcome.result: SUCCESS
+  filter_pipeline:
+    actor.alternateId: 'identity-pipeline@example.com'
+  condition: selection and not filter_pipeline
+falsepositives:
+  - A certificate rotation applied through the release train, whose API token's actor is the pipeline identity this rule filters
+level: high

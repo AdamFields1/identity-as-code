@@ -300,7 +300,7 @@ variable "policies" {
   validation {
     condition = alltrue([
       for p in var.policies :
-      p.grant_controls == null || !(contains(p.grant_controls.built_in_controls, "block") && length(p.grant_controls.built_in_controls) > 1)
+      p.grant_controls == null ? true : !(contains(p.grant_controls.built_in_controls, "block") && length(p.grant_controls.built_in_controls) > 1)
     ])
     error_message = "block cannot be combined with other grant controls."
   }

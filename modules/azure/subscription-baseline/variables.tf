@@ -264,7 +264,7 @@ variable "policy_assignments" {
   }
 
   validation {
-    condition     = alltrue([for a in var.policy_assignments : a.display_name == null || (length(trimspace(coalesce(a.display_name, "x"))) > 0 && length(coalesce(a.display_name, "")) <= 128)])
+    condition     = alltrue([for a in var.policy_assignments : a.display_name == null || (length(trimspace(coalesce(a.display_name, "x"))) > 0 && length(coalesce(a.display_name, " ")) <= 128)])
     error_message = "display_name must be 1 to 128 characters when set."
   }
 
@@ -279,7 +279,7 @@ variable "policy_assignments" {
   }
 
   validation {
-    condition     = alltrue([for a in var.policy_assignments : a.non_compliance_message == null || length(trimspace(coalesce(a.non_compliance_message, ""))) > 0])
+    condition     = alltrue([for a in var.policy_assignments : a.non_compliance_message == null || length(trimspace(coalesce(a.non_compliance_message, " "))) > 0])
     error_message = "non_compliance_message must not be blank when set; leave it null to set none."
   }
 

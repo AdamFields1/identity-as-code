@@ -200,6 +200,10 @@ resource "azuread_service_principal" "this" {
 # ---------------------------------------------------------------------------
 
 resource "azuread_application_federated_identity_credential" "this" {
+  # checkov:skip=CKV_AZURE_249:The subject and audiences are the cell's values;
+  # the audience defaults to api://AzureADTokenExchange and the subject is
+  # refused when it carries a wildcard (variables.tf), which is what the
+  # check asks of a literal and cannot see on a variable.
   for_each = local.federated_credentials
 
   application_id = azuread_application.this[each.value.app_key].id

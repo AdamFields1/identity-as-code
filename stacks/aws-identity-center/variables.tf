@@ -6,6 +6,10 @@
 # in CI, a profile or SSO session locally) so nothing touches disk or state.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/aws/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "region" {
   description = "Region the Identity Center instance lives in, for example us-east-1 or us-gov-west-1. Also selects the partition: a us-gov-* region is the aws-us-gov partition."
   type        = string
