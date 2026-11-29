@@ -47,6 +47,7 @@ on:
       - "modules/aws/**"
       - "stacks/aws-*/**"
       - "stacks/apps/aws/**"
+      - "functions/**"
       - "tenants/aws/**"
       - ".tflint.hcl"
       - ".github/workflows/aws-pr-validation.yml"
@@ -153,7 +154,9 @@ jobs:
           # the path relative to tenants/aws.
           all_cells=$(find tenants/aws -name terragrunt.hcl -printf '%P\n' | sed 's#/terragrunt\.hcl$##' | sort)
 
-          if echo "$changed" | grep -Eq '^(modules/aws/|stacks/aws-|stacks/apps/aws/|tenants/aws/root\.hcl|\.github/workflows/aws-pr-validation\.yml)'; then
+          # functions/ is shared code too: a function stack zips it at plan time,
+          # so a code change is a plan change for the cell that deploys it.
+          if echo "$changed" | grep -Eq '^(modules/aws/|stacks/aws-|stacks/apps/aws/|functions/|tenants/aws/root\.hcl|\.github/workflows/aws-pr-validation\.yml)'; then
             selected="$all_cells"
           else
             # A cell is affected when a file inside it changed, or when a

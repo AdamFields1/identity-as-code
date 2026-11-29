@@ -156,6 +156,8 @@ decision records carry the reasoning that the commits do not.
 | CloudWatch Logs log groups under a named customer managed key, retention bounded to the values the API accepts and never "never expire" | `modules/aws/log-group` | `aws_cloudwatch_log_group` |
 | SSM Parameter Store namespaces: one SecureString placeholder per prefix under a named key, written once and never a secret | `modules/aws/ssm-parameter-namespace` | `aws_ssm_parameter` |
 | ECR repositories: immutable tags, scan on push, a customer managed key by ARN, two lifecycle rules, a repository policy that grants pull and push by role name and delete to nobody | `modules/aws/ecr-repository` | `aws_ecr_repository`, `aws_ecr_lifecycle_policy`, `aws_ecr_repository_policy` |
+| Scheduled Lambda functions: the package zipped from a repository directory at plan time, one invocation at a time, an encrypted dead-letter queue named for the function, environment under the caller's key, JSON logs to a group the caller created, tracing on, no VPC, a runtime allowlist, and environment keys that look like a secret refused | `modules/aws/scheduled-function` | `aws_lambda_function`, `aws_sqs_queue`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target`, `aws_lambda_permission` |
+| SNS report topics under a customer managed key, publishable by named roles and nothing else in the account, TLS only, with email subscriptions | `modules/aws/sns-topic` | `aws_sns_topic`, `aws_sns_topic_policy`, `aws_sns_topic_subscription` |
 | Automation account with one user-assigned identity per privilege tier, account variables, optional module assets | `modules/azure/automation-account` | `azurerm_automation_account`, `azurerm_user_assigned_identity`, `azurerm_automation_variable_string`, `azurerm_automation_variable_bool`, `azurerm_automation_module` |
 | Runbooks published from repository files, schedules, and job schedules with parameters | `modules/azure/automation-runbooks` | `azurerm_automation_runbook`, `azurerm_automation_schedule`, `azurerm_automation_job_schedule` |
 | Microsoft Graph application permissions for a managed identity, by name | `modules/entra/graph-app-role-grant` | `azuread_app_role_assignment` |
@@ -198,11 +200,12 @@ runbooks have not been rolled out to it; when they are, the cell is a copy of
 corp's with its own group names and mailbox. Nothing is stubbed to make the
 tenants look symmetrical.
 
-Eight more stacks are scoped to one account or one subscription rather than to a
+Nine more stacks are scoped to one account or one subscription rather than to a
 tenant, and are planned once per cell under `accounts/<account-name>/` or
 `subscriptions/<sub-name>/`, with each app cell one level down under `apps/`
 ([ADR 0017](docs/adr/0017-three-kinds-of-stack.md)): a baseline and a catalog
-for each cloud, and two app stacks for each.
+for each cloud, two app stacks for Azure, and three for AWS, the third a
+scheduled governance function.
 
 | Stack | Composes | Cells |
 |-------|----------|-------|
@@ -210,6 +213,7 @@ for each cloud, and two app stacks for each.
 | `stacks/aws-account-workloads` | the AWS catalog: service roles, then KMS keys, then S3 buckets, wired to each other by name and checked at plan | `tenants/aws/commercial/accounts/{example-prod,example-dev}/aws-account-workloads`, and one application's own entries in `tenants/aws/commercial/accounts/example-prod/apps/orders-api/catalog`, applied after the account's |
 | `stacks/apps/aws/payments-api` | two ECS task roles, a key, an artifacts bucket, an encrypted log group, and a SecureString parameter namespace, every name derived from the application and the environment | `tenants/aws/commercial/accounts/example-prod/apps/payments-api` |
 | `stacks/apps/aws/orders-api` | a key, then a task role, a task execution role, and an image publisher role trusted by one GitHub environment of one repository through OIDC, an ECR repository the execution role pulls from and the publisher pushes to, an encrypted log group, and a SecureString parameter namespace, every name derived from the application and the environment; no bucket, and the compute is left to the application's pipeline | `tenants/aws/commercial/accounts/{example-prod,example-dev}/apps/orders-api` |
+| `stacks/apps/aws/identity-center-drift` | the scheduled function that checks the Identity Center assignment convention from both sides: a role scoped to the instance, the identity store, and its own log group, queue, and topic; a key the role uses and CloudWatch Logs is granted on; the log group; the report topic only that role can publish to; and the function, zipped from `functions/identity-center-drift` at plan time, with its dead-letter queue and schedule (docs/adr/0026) | `tenants/aws/commercial/accounts/example-prod/apps/identity-center-drift`, in the account that administers the instance |
 | `stacks/azure-subscription-baseline` | a locked resource group and a Log Analytics workspace (or an existing workspace by name), then Defender plans, the activity log export, and initiative assignments | `tenants/azure/corp/subscriptions/{sub-example-prod,sub-example-dev}/azure-subscription-baseline` |
 | `stacks/azure-subscription-workloads` | the Azure catalog: resource groups, then managed identities, then key vaults and storage accounts, with data-plane roles granted to identities by key and to Entra groups by name | `tenants/azure/corp/subscriptions/sub-example-prod/azure-subscription-workloads` |
 | `stacks/apps/azure/data-pipeline` | a locked group, a federated identity, a vault, and a hierarchical-namespace lake with two containers, the identity granted on each, every name derived from the pipeline and the environment | `tenants/azure/corp/subscriptions/sub-example-prod/apps/data-pipeline` |
@@ -225,7 +229,7 @@ identity-as-code/
     azure/                      rbac-role-definition, pim-role-policy, pim-eligible-assignment, automation-account, automation-runbooks, workload-role-assignment, backup-storage,
                                 resource-group, managed-identity, key-vault, container-registry, storage-account, subscription-baseline
     aws/                        permission-set, account-assignment, iam-service-role, kms-key, s3-bucket, account-hardening, cloudtrail,
-                                log-group, ssm-parameter-namespace, ecr-repository
+                                log-group, ssm-parameter-namespace, ecr-repository, scheduled-function, sns-topic
   stacks/                       units of deployment: compose modules, resolve names to IDs
     okta-config/
     okta-applications/          the Okta catalog: app sign-on policies, SAML and OIDC apps as values (docs/adr/0020)
@@ -247,6 +251,7 @@ identity-as-code/
     apps/                       app stacks, one application's composition each, values-only cells (docs/adr/0017)
       aws/payments-api/
       aws/orders-api/           the container pair: registry, runtime and publisher identities, secrets, logs, no compute (docs/adr/0019)
+      aws/identity-center-drift/  the scheduled function that checks Identity Center assignments from both sides: role, key, log group, report topic, function (docs/adr/0026)
       azure/data-pipeline/
       azure/orders-api/         the same shape in Azure's words (docs/adr/0019)
   automation/
@@ -341,6 +346,7 @@ identity-as-code/
               kms-keys.hcl      fragment: the kms_keys map
               s3-buckets.hcl    fragment: the buckets map
             apps/               app cells, one directory per application (docs/adr/0017)
+              identity-center-drift/terragrunt.hcl  the function's cell, in the instance's administrator account: the declared permission sets and the report address
               payments-api/terragrunt.hcl
               orders-api/
                 terragrunt.hcl  the app cell
@@ -367,6 +373,9 @@ identity-as-code/
   tools/                        CI and repository tooling: Python 3.11+, standard library only, tested with pytest (docs/adr/0018)
     plan_gate/                  plan_gate.py: holds a plan's JSON to a profile (adoption, convergence, scoped-replace, report)
     repo_lint/                  repo_lint.py (the rules this README and the ADRs state, as checks) and cells.py (cell discovery, selection, and waves)
+  functions/                    AWS Lambda functions this repository deploys, as automation/ holds the Azure runbooks (docs/adr/0026)
+    identity-center-drift/      rules.py (the convention, checked from both sides, pure) and handler.py (collect through boto3, evaluate, log, metric, publish)
+    tests/                      pytest with fake clients: every finding code, pagination, the metric record, the handler end to end
   lifecycle/                    the workforce lifecycle as a program: the HCM feed in, a plan out, SCIM writes on apply (docs/adr/0023)
     engine/                     feed reader and its refusals, name issuance against every authority, attribute ownership, the planner and its breaker, the SCIM client, the ordered apply, the CLI
     scim_server/                an in-memory SCIM 2.0 server: the engine's test target, runnable as a fixture, no token no start
@@ -826,6 +835,17 @@ ledger of names. The policy is written through the Graph provider, owned in
 full, compared as sets so Graph's ordering is nothing and a portal edit is a
 diff, and the partner record is the one thing a person creates, once. See
 [ADR 0025](docs/adr/0025-an-acquired-organization-is-integrated-in-phases-and-the-b2b-perimeter-is-the-first-cell.md).
+
+**Identity Center assignments are verified from both sides by a scheduled
+function.** Terraform writes assignments from group names and the plan checks
+what the plan can; what the instance holds that the cell did not say (an
+assignment made in the console, a permission set created by hand, a user
+assigned directly, a convention group with no assignment yet) is read daily by
+a Lambda function in the instance's administrator account, as a role scoped to
+the instance, the store, and its own log, queue, and topic, and reported as a
+structured log line, a metric, and a message. It is the runbook pattern in
+AWS's words, and the function stack is the shape the repository lacked. See
+[ADR 0026](docs/adr/0026-identity-center-assignments-are-verified-from-both-sides-by-a-scheduled-function.md).
 
 ## How to use it
 
@@ -1339,6 +1359,20 @@ in their tenant's wave. What only a live tenant can confirm: that the second
 plan after the first apply reads no change against Graph's own target order,
 that a portal edit shows as drift and is reverted, and that the identity
 synchronization object exists before its flag is written.
+
+The function stack (`modules/aws/scheduled-function`, `modules/aws/sns-topic`,
+`stacks/apps/aws/identity-center-drift`) was written with Terraform 1.16
+available: the two modules and the stack pass `terraform init -backend=false`
+and `terraform validate` against the pinned providers (aws 6.74.0, archive
+2.8.1, recorded in the committed `.terraform.lock.hcl` files), and checkov
+passes with the two skips the function module states inline. The function's
+code (`functions/identity-center-drift`) is tested offline with fake Identity
+Center and identity store clients, every finding code from both directions and
+the handler end to end with a fake boto3, by `functions-tests`. The cell
+renders through `cells.py` as an app cell in the account's wave. What only a
+live account can confirm: that the Identity Center and identity store APIs
+accept the role's resource-scoped grants as documented, that the first run's
+embedded-metric line becomes metrics, and the subscription confirmation.
 
 ## License
 

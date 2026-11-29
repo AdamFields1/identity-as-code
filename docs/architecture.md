@@ -53,6 +53,8 @@ flowchart LR
       WLG[log-group]
       WPN[ssm-parameter-namespace]
       WER[ecr-repository]
+      WSF[scheduled-function]
+      WSN[sns-topic]
     end
   end
 
@@ -74,6 +76,7 @@ flowchart LR
     SAW[aws-account-workloads]
     SPA["apps/aws/payments-api"]
     SOA["apps/aws/orders-api"]
+    SID["apps/aws/identity-center-drift"]
     SSB[azure-subscription-baseline]
     SSW[azure-subscription-workloads]
     SDP["apps/azure/data-pipeline"]
@@ -126,6 +129,10 @@ flowchart LR
     GOVC[govcloud/*]
     ALOC["commercial/accounts/example-prod/account.hcl\ncommercial/accounts/example-dev/account.hcl\n(locators, not cells)"]
     ACCT["commercial/accounts/*/*"]
+  end
+
+  subgraph functions["functions (Python on Lambda, zipped by the stack at plan time; docs/adr/0026)"]
+    FUN["identity-center-drift\nrules.py, handler.py"]
   end
 
   subgraph lifecycle["lifecycle (Python, standard library; the HCM feed in, SCIM writes out; docs/adr/0023)"]
@@ -222,6 +229,12 @@ flowchart LR
   WER --> SOA
   WLG --> SOA
   WPN --> SOA
+  WSR --> SID
+  WKK --> SID
+  WLG --> SID
+  WSN --> SID
+  WSF --> SID
+  FUN -.->|zipped| SID
   WAH --> SAB
   WKK --> SAB
   WS3 --> SAB
