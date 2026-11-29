@@ -7,6 +7,15 @@
 # on), and that it is encrypted under a customer managed key whose policy
 # names those same roles. Every request not over TLS is denied.
 #
+# The Allow for the publishers is not what keeps the rest of the account
+# out. Inside one account, an Allow in a caller's own identity policy is
+# enough to publish to a topic whose policy says nothing about them, so a
+# role with sns:Publish on * could post a clean report. The explicit Deny
+# below, on every principal whose ARN is not one of the publishers, is the
+# statement that makes "publishers only" true; aws:PrincipalArn is the role
+# ARN for an assumed-role session, so a session of a named role passes and
+# everything else, services included, is refused.
+#
 # Email subscriptions are offered because a report somebody reads is the
 # point; each address confirms itself, which Terraform cannot do, so a new
 # subscription is pending until the recipient clicks.
@@ -49,6 +58,24 @@ data "aws_iam_policy_document" "topic" {
     principals {
       type        = "AWS"
       identifiers = local.publisher_arns[each.key]
+    }
+  }
+
+  statement {
+    sid       = "DenyPublishFromNonPublishers"
+    effect    = "Deny"
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.this[each.key].arn]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "ArnNotEquals"
+      variable = "aws:PrincipalArn"
+      values   = local.publisher_arns[each.key]
     }
   }
 
