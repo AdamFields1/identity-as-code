@@ -13,8 +13,10 @@ flowchart LR
   M["modules<br/>how one thing is built"] --> S["stacks<br/>what must change together"]
   S --> C["cells<br/>where, and with which values"]
   C --> T["release train<br/>first tenant, then the gated one"]
-  R["runbooks and desired-state policies<br/>the governance that cannot be a resource"] -.-> T
+  R["runbooks, a scheduled function, desired-state policies<br/>the governance that cannot be a resource"] -.-> T
   L["repo_lint and plan_gate<br/>the repository's own rules, as programs"] -.-> T
+  W["lifecycle engine<br/>who exists, from the HCM feed, over SCIM"] -.-> C
+  D["detections<br/>what the logs say about each control"] -.-> T
 ```
 
 Sixty seconds of reading, in this order:
@@ -29,12 +31,23 @@ Sixty seconds of reading, in this order:
    console is excluded from the routing rule in prod.
 5. The rules the repository enforces on itself, [`tools/repo_lint`](tools/repo_lint/README.md),
    and the gate every plan passes through, [`tools/plan_gate`](tools/plan_gate/README.md).
+6. Who exists, as a program: [`lifecycle/`](lifecycle/README.md), the HCM feed in,
+   a plan out, SCIM writes on apply, and a name issued once against every
+   authority that holds one ([ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md)).
+7. A control and the detection that watches it: [`detections/`](detections/README.md),
+   Sigma rules with replayed evidence, where a change by the pipeline is a
+   declared change and the same change by anyone else is the finding
+   ([ADR 0024](docs/adr/0024-identity-detections-live-beside-the-controls-they-watch.md)).
+8. An acquisition, in phases, starting with the B2B perimeter as a cell
+   ([ADR 0025](docs/adr/0025-an-acquired-organization-is-integrated-in-phases-and-the-b2b-perimeter-is-the-first-cell.md)),
+   and the governance that cannot be a resource on AWS, as a scheduled function
+   ([ADR 0026](docs/adr/0026-identity-center-assignments-are-verified-from-both-sides-by-a-scheduled-function.md)).
 
-By the numbers: 40 modules, 20 stacks, 33 cells across 7 tenants and
-partitions, 9 runbooks, 22 decision records, 293 Terraform files, every text
-file ASCII and every identifier a placeholder, checked by a program on every
-pull request. The rest of this document is the long form; the
-[Layout](#layout) tree is the map.
+By the numbers: 43 modules, 22 stacks, 36 cells across 7 tenants and
+partitions, 9 runbooks and 1 scheduled function, 11 detection rules, 26 decision
+records, 318 Terraform files, every text file ASCII and every identifier a
+placeholder, checked by a program on every pull request. The rest of this
+document is the long form; the [Layout](#layout) tree is the map.
 
 ## Overview
 
