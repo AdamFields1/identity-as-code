@@ -92,6 +92,10 @@ locals {
 # ---------------------------------------------------------------------------
 
 resource "azurerm_security_center_subscription_pricing" "this" {
+  # checkov:skip=CKV_AZURE_19:tier is the cell's value per plan, Standard by
+  # default; Free is how a cell declares a plan off on purpose, so the portal
+  # is not the record of what is protected (variables.tf). checkov reads
+  # literals only and cannot see the default.
   for_each = var.defender_plans
 
   resource_type = each.key

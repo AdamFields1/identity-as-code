@@ -4,6 +4,10 @@
 # supplies it, so an account cell does not have to say it.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/aws/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "region" {
   description = "Region the function and its resources live in, for example us-east-1 or us-gov-west-1. Supplied by tenants/aws/<partition>/partition.hcl for an account cell; a cell that sets it wins. It must be the region of the Identity Center instance."
   type        = string

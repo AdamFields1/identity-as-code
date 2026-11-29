@@ -4,6 +4,10 @@
 # OKTA_API_TOKEN from the environment so it never touches disk or state.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/okta/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "okta_org_name" {
   description = "Okta org subdomain, the part before .okta.com or .oktapreview.com."
   type        = string
@@ -14,6 +18,10 @@ variable "okta_org_name" {
   }
 }
 
+# Consumed by the Terragrunt-generated provider block (tenants/okta/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "okta_base_url" {
   description = "Okta base domain: okta.com, oktapreview.com, or okta-emea.com."
   type        = string

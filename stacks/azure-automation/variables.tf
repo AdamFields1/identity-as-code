@@ -4,6 +4,10 @@
 # as part of the contract in tenants/azure/root.hcl.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/azure/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "tenant_id" {
   description = "Entra tenant ID the providers authenticate to. Supplied by tenants/azure/root.hcl from ARM_TENANT_ID, never typed into a cell."
   type        = string
@@ -14,6 +18,10 @@ variable "tenant_id" {
   }
 }
 
+# Consumed by the Terragrunt-generated provider block (tenants/azure/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "subscription_id" {
   description = "Subscription the Automation account lives in. Required in practice because the account is a subscription resource; supplied by tenants/azure/root.hcl from ARM_SUBSCRIPTION_ID."
   type        = string

@@ -14,6 +14,10 @@ variable "tenant_id" {
   }
 }
 
+# Consumed by the Terragrunt-generated provider block (tenants/azure/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "subscription_id" {
   description = "Azure subscription ID for the azurerm provider. Unused by this Entra-only stack but required by the generated provider block."
   type        = string

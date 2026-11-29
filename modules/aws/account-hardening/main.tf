@@ -35,6 +35,18 @@ data "aws_caller_identity" "current" {}
 # ---------------------------------------------------------------------------
 
 resource "aws_iam_account_password_policy" "this" {
+  # checkov:skip=CKV_AWS_9:Every requirement below is the cell's value with the
+  # CIS default (90-day age, 14 characters, all four classes, 24 remembered);
+  # checkov reads literals only and cannot see a variable's default. A cell
+  # that loosens one shows the loosening in its diff, which is the review.
+  # checkov:skip=CKV_AWS_11:Same: require_lowercase_characters is the cell's
+  # value, true by default.
+  # checkov:skip=CKV_AWS_12:Same: require_numbers is the cell's value, true by
+  # default.
+  # checkov:skip=CKV_AWS_14:Same: require_symbols is the cell's value, true by
+  # default.
+  # checkov:skip=CKV_AWS_15:Same: require_uppercase_characters is the cell's
+  # value, true by default.
   count = var.password_policy.enabled ? 1 : 0
 
   minimum_password_length        = var.password_policy.minimum_password_length
@@ -97,6 +109,11 @@ resource "aws_s3_account_public_access_block" "this" {
 # ---------------------------------------------------------------------------
 
 resource "aws_guardduty_detector" "this" {
+  # checkov:skip=CKV2_AWS_3:The detector is enabled by construction (enable =
+  # true, with no input to set it false; a cell that does not want one sets
+  # count to zero and gets none). The organization-wide auto-enable the check
+  # also accepts is the delegated administrator account's resource and is out
+  # of this module's scope, as the variable description says.
   count = var.guardduty.enabled ? 1 : 0
 
   enable                       = true

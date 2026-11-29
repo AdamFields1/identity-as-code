@@ -6,6 +6,10 @@
 # credential itself is a federated token that never touches disk or state.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/azure/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "tenant_id" {
   description = "Entra tenant ID the providers authenticate to. Supplied by tenants/azure/root.hcl from ARM_TENANT_ID, never typed into a cell."
   type        = string
@@ -16,6 +20,10 @@ variable "tenant_id" {
   }
 }
 
+# Consumed by the Terragrunt-generated provider block (tenants/azure/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "subscription_id" {
   description = "Default subscription for the azurerm provider. Required here because resource_group scopes are looked up in it. Supplied by tenants/azure/root.hcl from ARM_SUBSCRIPTION_ID."
   type        = string

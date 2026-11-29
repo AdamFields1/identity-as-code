@@ -10,6 +10,10 @@
 # state.
 # ---------------------------------------------------------------------------
 
+# Consumed by the Terragrunt-generated provider block (tenants/aws/root.hcl), which tflint
+# does not see when it lints the stack alone; the stack declares it under the
+# contract that root states, and a cell never sets it.
+# tflint-ignore: terraform_unused_declarations
 variable "region" {
   description = "Region the application's resources live in, for example us-east-1 or us-gov-west-1. Supplied by tenants/aws/<partition>/partition.hcl for an account cell; a cell that sets it wins."
   type        = string

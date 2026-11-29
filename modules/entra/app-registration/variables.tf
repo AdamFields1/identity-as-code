@@ -131,4 +131,11 @@ variable "applications" {
     ]))
     error_message = "Federated credential subject must not be empty."
   }
+
+  validation {
+    condition = alltrue(flatten([
+      for a in var.applications : [for c in a.federated_credentials : can(regex("^[^*?]*$", c.subject))]
+    ]))
+    error_message = "Federated credential subject must not contain * or ?. The trust is an exact match on the token subject (one repository and one branch or environment); a wildcard would let any workflow that fits the pattern assume the application."
+  }
 }
