@@ -299,8 +299,11 @@ def test_placeholders_allow_saml_enterprise_app_hosts_and_template_id(good_copy:
     # put in the tree: Google Workspace's reply and sign-on hosts, the SAML claim-type
     # namespace behind the nameidentifier URI, and Microsoft's non-gallery application
     # template id, which the module defaults to for a custom SAML app.
-    assert "google.com" in repo_lint.VENDOR_DOMAINS
-    assert "xmlsoap.org" in repo_lint.VENDOR_DOMAINS
+    # Membership in the allowlist tuple, written as a count so CodeQL does not read
+    # a bare domain beside "in" as a substring check on a URL (the host check
+    # itself is _domain_allowed: exact, or a dot-prefixed suffix).
+    assert repo_lint.VENDOR_DOMAINS.count("google.com") == 1
+    assert repo_lint.VENDOR_DOMAINS.count("xmlsoap.org") == 1
     assert "8adf8e6e-67b2-4cf2-a259-e3dc5476c621" in repo_lint.load_builtin_ids()
     (good_copy / "docs" / "saml-app.md").write_text(
         "\n".join(
