@@ -1,5 +1,43 @@
 # identity-as-code
 
+## Start here
+
+Identity configuration managed the same way as infrastructure: typed
+Terraform modules, deployable stacks, values-only tenant cells, and a
+release train that promotes every change from the first tenant to the gated
+one through a human approval. Four providers (Okta, Entra ID, Azure RBAC,
+AWS IAM Identity Center), one layout, and the reasoning written down.
+
+```mermaid
+flowchart LR
+  M["modules<br/>how one thing is built"] --> S["stacks<br/>what must change together"]
+  S --> C["cells<br/>where, and with which values"]
+  C --> T["release train<br/>first tenant, then the gated one"]
+  R["runbooks and desired-state policies<br/>the governance that cannot be a resource"] -.-> T
+  L["repo_lint and plan_gate<br/>the repository's own rules, as programs"] -.-> T
+```
+
+Sixty seconds of reading, in this order:
+
+1. [Three layers](#three-layers): the whole design in three paragraphs.
+2. One stack, [`stacks/entra-conditional-access`](stacks/entra-conditional-access/README.md),
+   and the two rules it cannot break.
+3. One cell, [`tenants/azure/corp/entra-conditional-access/terragrunt.hcl`](tenants/azure/corp/entra-conditional-access/terragrunt.hcl):
+   values only, and not one GUID in it.
+4. One decision record, [ADR 0022](docs/adr/0022-upstream-identity-providers-are-values-and-public-keys.md):
+   Entra as the upstream identity provider for Okta, and why the admin
+   console is excluded from the routing rule in prod.
+5. The rules the repository enforces on itself, [`tools/repo_lint`](tools/repo_lint/README.md),
+   and the gate every plan passes through, [`tools/plan_gate`](tools/plan_gate/README.md).
+
+By the numbers: 40 modules, 20 stacks, 33 cells across 7 tenants and
+partitions, 9 runbooks, 22 decision records, 293 Terraform files, every text
+file ASCII and every identifier a placeholder, checked by a program on every
+pull request. The rest of this document is the long form; the
+[Layout](#layout) tree is the map.
+
+## Overview
+
 Identity configuration managed the same way as infrastructure: typed Terraform
 modules, deployable stacks, values-only tenant cells, and a release train that
 promotes a change from the first tenant to the gated one through a human approval.
