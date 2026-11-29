@@ -145,6 +145,7 @@ decision records carry the reasoning that the commits do not.
 | PIM eligible assignments for Entra groups, by group, role, and scope name | `modules/azure/pim-eligible-assignment` | `azurerm_pim_eligible_role_assignment` |
 | AWS IAM Identity Center gallery app: SAML, signing certificate, group assignments, SCIM provisioning | `modules/entra/aws-identity-center-app` | `azuread_application`, `azuread_service_principal`, `azuread_service_principal_token_signing_certificate`, `azuread_app_role_assignment`, `azuread_synchronization_secret`, `azuread_synchronization_job` |
 | SAML enterprise applications, gallery or custom, as a map: service principal in SAML mode with assignment required, an Entra-generated signing certificate with expiry mail, a claims mapping policy rendered from typed NameID and claim values, app roles to groups by name, optional SCIM provisioning, the tenant's SAML endpoints and each app's metadata URL as outputs | `modules/entra/saml-enterprise-app` | `azuread_application`, `azuread_service_principal`, `azuread_service_principal_token_signing_certificate`, `azuread_claims_mapping_policy`, `azuread_service_principal_claims_mapping_policy_assignment`, `azuread_app_role_assignment`, `azuread_synchronization_secret`, `azuread_synchronization_job` |
+| Cross-tenant access policy, the B2B perimeter: the default settings and every declared partner tenant owned in full (the four B2B sides with sorted targets, inbound trust, automatic user consent, the partner's inbound synchronization flag), groups and applications by display name, the partner's people by labelled id, a partner record a person creates once and the module refuses to plan without, and set-wise drift that reverts a portal edit on the next apply | `modules/entra/cross-tenant-access` | `msgraph_update_resource` (PATCH on the policy singletons), `terraform_data` |
 | Identity Center permission sets with partition-aware managed policies, inline policy, and boundary | `modules/aws/permission-set` | `aws_ssoadmin_permission_set`, `aws_ssoadmin_managed_policy_attachment`, `aws_ssoadmin_customer_managed_policy_attachment`, `aws_ssoadmin_permission_set_inline_policy`, `aws_ssoadmin_permissions_boundary_attachment` |
 | Identity Center account assignments parsed from `AWS-<PARTITION>-<accountId>-<PermissionSetName>` group names | `modules/aws/account-assignment` | `aws_ssoadmin_account_assignment` |
 | IAM service roles: trust from an allowlisted service, 12-digit accounts, or one GitHub repository by branch and environment; policies by name; boundary; instance profile for EC2 | `modules/aws/iam-service-role` | `aws_iam_role`, `aws_iam_role_policy_attachment`, `aws_iam_role_policy`, `aws_iam_instance_profile` |
@@ -170,7 +171,7 @@ decision records carry the reasoning that the commits do not.
 | Entra authentication methods policy (per-method state, targets, and settings; registration campaign; report suspicious activity; system-preferred MFA), groups by display name | `policies/entra/authentication-methods` with `scripts/Set-AuthenticationMethods.ps1` and `automation/runbooks/Invoke-AuthenticationMethodsDrift.ps1` | none: Graph `PATCH` on patch-only singletons; delivered as `azurerm_automation_variable_string` and a pipeline job |
 | Workforce joiners, movers, and leavers from the HCM feed: account names issued once against the directory, the ledger of every name ever issued, and the names downstream systems reserve; owned attributes and three managed groups kept current; leavers deactivated, never deleted; a converged run that reads `0 to create, 0 to update, 0 to deactivate` | `lifecycle/engine`, with `lifecycle/scim_server` as its test target | none: SCIM 2.0 calls to the directory of record; the name ledger is a file |
 
-Twelve platform stacks compose those modules into deployable units, with a cell in
+Thirteen platform stacks compose those modules into deployable units, with a cell in
 every tenant or partition of their family:
 
 | Stack | Composes | Cells |
@@ -181,6 +182,7 @@ every tenant or partition of their family:
 | `stacks/entra-app-registrations` | app registrations and service principals with a drift-detection import contract | `tenants/azure/corp/entra-app-registrations` |
 | `stacks/entra-enterprise-apps` | the Entra application catalog over SAML: gallery and custom enterprise applications as values, groups by name, with cross-map checks at plan (no display name, reply URL, or entity id on two apps; a provisioning token only for an app that provisions) | `tenants/azure/corp/entra-enterprise-apps` |
 | `stacks/entra-conditional-access` | named locations, authentication strengths, and Conditional Access policies | `tenants/azure/{corp,subsidiary}/entra-conditional-access` |
+| `stacks/entra-cross-tenant-access` | the B2B perimeter: the name lookups, then the live reads that decide drift and refuse a partner without a record, then the PATCHes of the default and of each partner, with the stack refusing this tenant's own id as a partner key | `tenants/azure/{corp,subsidiary}/entra-cross-tenant-access`, each the default in `terragrunt.hcl` and the partners in a `partners.hcl` fragment |
 | `stacks/entra-pim-governance` | role-assignable groups, PIM for groups policies, and Entra role eligibilities | `tenants/azure/{corp,subsidiary}/entra-pim-governance` |
 | `stacks/azure-rbac-roles` | custom role definitions only | `tenants/azure/corp/azure-rbac-roles` |
 | `stacks/azure-pim-governance` | PIM policies, then eligibilities, in that order | `tenants/azure/{corp,subsidiary}/azure-pim-governance` |
@@ -219,7 +221,7 @@ for each cloud, and two app stacks for each.
 identity-as-code/
   modules/
     okta/                       network-zone, session-policy, mfa-policy, password-policy, app-signon-policy, app-saml, app-oauth, idp-saml, idp-routing-rules
-    entra/                      app registration, SAML enterprise app, Conditional Access, PIM for groups, AWS Identity Center app, and Graph app role grant building blocks
+    entra/                      app registration, SAML enterprise app, Conditional Access, PIM for groups, AWS Identity Center app, Graph app role grant, and cross-tenant access (the B2B perimeter, through the Graph provider) building blocks
     azure/                      rbac-role-definition, pim-role-policy, pim-eligible-assignment, automation-account, automation-runbooks, workload-role-assignment, backup-storage,
                                 resource-group, managed-identity, key-vault, container-registry, storage-account, subscription-baseline
     aws/                        permission-set, account-assignment, iam-service-role, kms-key, s3-bucket, account-hardening, cloudtrail,
@@ -231,6 +233,7 @@ identity-as-code/
     entra-app-registrations/
     entra-enterprise-apps/      the Entra catalog: SAML enterprise applications, gallery or custom, as values (docs/adr/0021)
     entra-conditional-access/
+    entra-cross-tenant-access/  the B2B perimeter: the default cross-tenant access settings and the partner tenants as values, through the Graph provider (docs/adr/0025)
     entra-pim-governance/
     entra-aws-federation/
     azure-rbac-roles/
@@ -294,6 +297,9 @@ identity-as-code/
           saml-apps.hcl         fragment: the saml_apps map, a gallery app and a custom app, values only
         entra-aws-federation/terragrunt.hcl
         entra-conditional-access/terragrunt.hcl
+        entra-cross-tenant-access/
+          terragrunt.hcl        the root include, the one labeled fragment include, the source, and the default: deny by default in both directions
+          partners.hcl          fragment: the partners map, the subsidiary and the acquired organization in its coexistence phase (docs/adr/0025)
         entra-pim-governance/terragrunt.hcl
         subscriptions/          subscription-scoped cells, addressed by a locator, never by a value (docs/adr/0017)
           sub-example-prod/
@@ -316,6 +322,9 @@ identity-as-code/
       subsidiary/
         azure-pim-governance/terragrunt.hcl
         entra-conditional-access/terragrunt.hcl
+        entra-cross-tenant-access/
+          terragrunt.hcl        the same deny-by-default
+          partners.hcl          corp as the only partner; outside collaboration is confined to corp
         entra-pim-governance/terragrunt.hcl
     aws/                        one directory per partition, one cell per stack inside it
       root.hcl                  S3 state per partition, aws provider generation from the locators (allowed_account_ids and the account's profile), adoption hook
@@ -805,6 +814,18 @@ finding. Every rule has a case file of events it must fire on and events it
 must stay quiet on, and a harness replays them on every pull request, so a
 rule here is one that has run, not a sentence somebody once believed. See
 [ADR 0024](docs/adr/0024-identity-detections-live-beside-the-controls-they-watch.md).
+
+**An acquired organization is integrated in phases, and the B2B perimeter is
+the first cell.** Coexistence first: one partner entry in the cross-tenant
+access cell, naming the one group of theirs that may come in, the one or two
+applications it may reach, the one group of ours that may go out, and whether
+their MFA and devices are trusted, against a default that is deny in both
+directions. Then convergence, through the catalogs and the federation cells
+that already exist; then consolidation, through the lifecycle engine and its
+ledger of names. The policy is written through the Graph provider, owned in
+full, compared as sets so Graph's ordering is nothing and a portal edit is a
+diff, and the partner record is the one thing a person creates, once. See
+[ADR 0025](docs/adr/0025-an-acquired-organization-is-integrated-in-phases-and-the-b2b-perimeter-is-the-first-cell.md).
 
 ## How to use it
 
@@ -1300,6 +1321,24 @@ harness tests on every pull request. What only a live source confirms: the
 exact activity strings Microsoft emits, whether an export carries error codes
 as numbers or strings (the matcher accepts both), and the volume behind each
 rule's level.
+
+The cross-tenant access module and stack (`modules/entra/cross-tenant-access`,
+`stacks/entra-cross-tenant-access`) were written with Terraform 1.16 available:
+both pass `terraform init -backend=false` and `terraform validate` against the
+pinned providers (azuread 3.10.0, azurerm 4.81.0, Microsoft/msgraph 0.6.0,
+recorded in the committed `.terraform.lock.hcl` files), and the module carries
+a committed `terraform test` suite under `tests/` that runs against mocked
+providers: one accepted shape asserting sorted targets, Graph's attribute
+names, the sentinels, explicit null for inheritance, the synchronization flag,
+the partner record check, and the drift output, and eight refusals (an access
+value outside the two, the all sentinel beside named targets, a side with no
+target, local groups on an inbound side, a partner key that is not a GUID, two
+partners with one name, an external id without a label, and a partner whose
+record does not exist). Both cells render through `cells.py` as platform cells
+in their tenant's wave. What only a live tenant can confirm: that the second
+plan after the first apply reads no change against Graph's own target order,
+that a portal edit shows as drift and is reverted, and that the identity
+synchronization object exists before its flag is written.
 
 ## License
 

@@ -25,6 +25,7 @@ flowchart LR
       EAI[aws-identity-center-app]
       ESA[saml-enterprise-app]
       EGG[graph-app-role-grant]
+      ECT[cross-tenant-access]
     end
     subgraph mazure["modules/azure"]
       ARD[rbac-role-definition]
@@ -62,6 +63,7 @@ flowchart LR
     SEA[entra-app-registrations]
     SEE[entra-enterprise-apps]
     SEC[entra-conditional-access]
+    SXT[entra-cross-tenant-access]
     SEP[entra-pim-governance]
     SEF[entra-aws-federation]
     SAR[azure-rbac-roles]
@@ -175,6 +177,7 @@ flowchart LR
   IDR --> SOF
   EAR --> SEA
   ECA --> SEC
+  ECT --> SXT
   ESG --> SEP
   EPP --> SEP
   EPE --> SEP
