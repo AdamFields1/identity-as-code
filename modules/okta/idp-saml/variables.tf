@@ -270,7 +270,7 @@ variable "identity_providers" {
   validation {
     condition = alltrue([
       for p in var.identity_providers :
-      (p.subject.match_type == "CUSTOM_ATTRIBUTE") == (p.subject.match_attribute != null && length(trimspace(coalesce(p.subject.match_attribute, ""))) > 0)
+      (p.subject.match_type == "CUSTOM_ATTRIBUTE") == (p.subject.match_attribute != null && length(trimspace(coalesce(p.subject.match_attribute, " "))) > 0)
     ])
     error_message = "subject.match_attribute is required when subject.match_type is CUSTOM_ATTRIBUTE and refused otherwise. The API reads it only for CUSTOM_ATTRIBUTE; anywhere else it would be dropped silently, which hides a mistake in the cell."
   }
@@ -289,7 +289,7 @@ variable "identity_providers" {
   }
 
   validation {
-    condition     = alltrue([for p in var.identity_providers : p.subject.filter == null || length(trimspace(p.subject.filter)) > 0])
+    condition     = alltrue([for p in var.identity_providers : p.subject.filter == null ? true : length(trimspace(p.subject.filter)) > 0])
     error_message = "subject.filter, when set, must be a non-blank regular expression. Leave it null rather than empty."
   }
 
@@ -316,7 +316,7 @@ variable "identity_providers" {
   validation {
     condition = alltrue([
       for p in var.identity_providers :
-      contains(["SYNC", "APPEND"], p.provisioning.groups_action) == (p.provisioning.groups_attribute != null && length(trimspace(coalesce(p.provisioning.groups_attribute, ""))) > 0)
+      contains(["SYNC", "APPEND"], p.provisioning.groups_action) == (p.provisioning.groups_attribute != null && length(trimspace(coalesce(p.provisioning.groups_attribute, " "))) > 0)
     ])
     error_message = "provisioning.groups_attribute is required when groups_action is SYNC or APPEND, the two actions that read group names from the assertion, and refused otherwise, where it would be dropped silently."
   }

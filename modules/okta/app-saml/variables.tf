@@ -179,7 +179,7 @@ variable "apps" {
     condition = alltrue(flatten([
       for a in var.apps : [
         for s in a.attribute_statements : s.type != "GROUP" || (
-          contains(["STARTS_WITH", "EQUALS", "CONTAINS", "REGEX"], coalesce(s.filter_type, "unset")) && length(trimspace(coalesce(s.filter_value, ""))) > 0
+          contains(["STARTS_WITH", "EQUALS", "CONTAINS", "REGEX"], coalesce(s.filter_type, "unset")) && length(trimspace(coalesce(s.filter_value, " "))) > 0
         )
       ]
     ]))

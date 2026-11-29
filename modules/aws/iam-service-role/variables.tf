@@ -228,7 +228,7 @@ variable "roles" {
 
   validation {
     condition = alltrue([
-      for r in var.roles : try(r.permissions_boundary.aws_managed_policy, null) == null || !startswith(coalesce(try(r.permissions_boundary.aws_managed_policy, null), ""), "arn:")
+      for r in var.roles : try(r.permissions_boundary.aws_managed_policy, null) == null || !startswith(coalesce(try(r.permissions_boundary.aws_managed_policy, null), "-"), "arn:")
     ])
     error_message = "permissions_boundary.aws_managed_policy is a policy NAME, never an ARN."
   }

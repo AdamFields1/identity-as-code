@@ -285,14 +285,14 @@ variable "runbooks" {
 
   validation {
     condition = alltrue([
-      for r in var.runbooks : length(var.identities) == 0 ? r.identity_key == null || r.identity_key == "default" : contains(keys(var.identities), coalesce(r.identity_key, ""))
+      for r in var.runbooks : length(var.identities) == 0 ? r.identity_key == null || r.identity_key == "default" : contains(keys(var.identities), coalesce(r.identity_key, " "))
     ])
     error_message = "With identities declared, every runbook's identity_key must be one of its keys. In the single-identity form, leave identity_key unset."
   }
 
   validation {
     condition = length(var.identities) == 0 || alltrue([
-      for key in keys(var.identities) : contains([for r in var.runbooks : coalesce(r.identity_key, "")], key)
+      for key in keys(var.identities) : contains([for r in var.runbooks : coalesce(r.identity_key, " ")], key)
     ])
     error_message = "Every identity in identities must be named by at least one runbook's identity_key. An identity no runbook uses is a set of permissions nothing needs."
   }

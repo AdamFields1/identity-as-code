@@ -142,7 +142,7 @@ variable "log_analytics_workspace" {
   }
 
   validation {
-    condition     = var.log_analytics_workspace.resource_group_name == null || length(trimspace(coalesce(var.log_analytics_workspace.resource_group_name, ""))) > 0
+    condition     = var.log_analytics_workspace.resource_group_name == null || length(trimspace(coalesce(var.log_analytics_workspace.resource_group_name, " "))) > 0
     error_message = "log_analytics_workspace.resource_group_name must not be blank when set."
   }
 }
