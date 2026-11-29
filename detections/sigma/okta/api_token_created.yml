@@ -1,0 +1,28 @@
+title: Okta API token created
+id: bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb
+status: experimental
+description: >
+  An Okta API token was created. A token inherits the permissions of the
+  administrator who created it and is a bearer credential that bypasses that
+  administrator's MFA, so it is the credential an attacker with a console
+  session makes before the session ends. In this estate the release train's
+  tokens are network-zone-locked and created on a schedule by a named service
+  account; any other token is a question for the administrator it belongs to.
+references:
+  - https://developer.okta.com/docs/guides/create-an-api-token/main/
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.persistence
+  - attack.t1098.001
+logsource:
+  product: okta
+  service: okta
+detection:
+  selection:
+    eventType: 'system.api_token.create'
+    outcome.result: SUCCESS
+  condition: selection
+falsepositives:
+  - The scheduled rotation of the release train's token by the pipeline service account, which can be named as a filter once the account exists
+level: medium

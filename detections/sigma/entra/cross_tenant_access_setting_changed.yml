@@ -1,0 +1,31 @@
+title: Cross-tenant access setting changed outside the pipeline
+id: 55555555-5555-5555-5555-555555555555
+status: experimental
+description: >
+  A partner was added to, changed in, or removed from the tenant's cross-tenant
+  access policy, or its default settings changed, and the actor was not the
+  release train's identity. The cross-tenant access policy is the B2B perimeter:
+  it decides which other tenants' users can reach which applications here and
+  what this tenant's users can accept from others. A new partner entry added by
+  hand is a trust relationship nobody reviewed.
+references:
+  - https://learn.microsoft.com/en-us/entra/external-id/cross-tenant-access-overview
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.persistence
+  - attack.t1484.002
+  - attack.defense_evasion
+logsource:
+  product: azure
+  service: auditlogs
+detection:
+  selection:
+    result: success
+    activityDisplayName|contains: 'cross-tenant access'
+  filter_pipeline:
+    initiatedBy.app.servicePrincipalId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+  condition: selection and not filter_pipeline
+falsepositives:
+  - A break-glass change made in the portal during an incident, which should be followed by the same change in the cell so the next plan reads no diff
+level: high

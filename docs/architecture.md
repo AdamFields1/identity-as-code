@@ -134,6 +134,12 @@ flowchart LR
     SCM["scim_server\n(the test target; any SCIM 2.0 directory in production)"]
   end
 
+  subgraph detections["detections (Sigma rules beside the controls they watch; docs/adr/0024)"]
+    SIG["sigma/entra, sigma/okta\neleven rules, each naming its control"]
+    HAR["harness\nsigma.py, replay.py"]
+    CAS[("tests/cases\none file per rule: fire and stay quiet")]
+  end
+
   subgraph tools["tools (Python, standard library; runs on a runner or a workstation, never in a tenant)"]
     PGT[plan_gate]
     RLT["repo_lint\ncells"]
@@ -149,6 +155,11 @@ flowchart LR
     RL[repo-lint]
   end
 
+  SIG --> HAR
+  CAS --> HAR
+  SEC -.->|the control a rule watches| SIG
+  SEP -.->|the control a rule watches| SIG
+  SOF -.->|the control a rule watches| SIG
   HCM --> LEN
   LDG <--> LEN
   RSV --> LEN

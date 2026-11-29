@@ -1,0 +1,46 @@
+{
+  "rule": "legacy_authentication_sign_in_succeeded",
+  "events": [
+    {
+      "expect": true,
+      "note": "basic authentication over IMAP succeeded",
+      "event": {
+        "createdDateTime": "2026-11-29T20:00:00Z",
+        "userPrincipalName": "wzhang@example.com",
+        "appDisplayName": "Office 365 Exchange Online",
+        "clientAppUsed": "IMAP4",
+        "ipAddress": "203.0.113.30",
+        "conditionalAccessStatus": "notApplied",
+        "status": { "errorCode": 0 }
+      }
+    },
+    {
+      "expect": true,
+      "note": "Exchange ActiveSync succeeded",
+      "event": {
+        "userPrincipalName": "wzhang@example.com",
+        "clientAppUsed": "Exchange ActiveSync",
+        "status": { "errorCode": 0 }
+      }
+    },
+    {
+      "expect": false,
+      "note": "IMAP blocked by CA001 in the subsidiary",
+      "event": {
+        "userPrincipalName": "wzhang@example.com",
+        "clientAppUsed": "IMAP4",
+        "conditionalAccessStatus": "failure",
+        "status": { "errorCode": 53003 }
+      }
+    },
+    {
+      "expect": false,
+      "note": "a browser sign-in",
+      "event": {
+        "userPrincipalName": "wzhang@example.com",
+        "clientAppUsed": "Browser",
+        "status": { "errorCode": 0 }
+      }
+    }
+  ]
+}

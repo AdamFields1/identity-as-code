@@ -64,6 +64,11 @@ what name, in which groups, reporting to whom) runs as a program under
 on apply, with account names issued once against every authority that
 holds one and a breaker in front of mass deactivation
 ([ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md)).
+And because a control that is configured is a hope, the failure mode of each
+control that only a log can show has a detection beside it under
+`detections/`: Sigma rules with a case file of events each must fire on and
+stay quiet on, replayed on every pull request
+([ADR 0024](docs/adr/0024-identity-detections-live-beside-the-controls-they-watch.md)).
 
 This is a portfolio repository by Adam Fields. It exists to show design decisions and
 the reasoning behind them, not to be a feature-complete wrapper for any provider.
@@ -358,6 +363,10 @@ identity-as-code/
     scim_server/                an in-memory SCIM 2.0 server: the engine's test target, runnable as a fixture, no token no start
     fixtures/                   two days of HCM feed, the name ledger, the reserved names, and the directory seed that tell one story
     tests/                      pytest: every refusal, every state, the server, and both days end to end through the client and the command line
+  detections/                   identity detections as code: Sigma rules beside the controls they watch, with replayed evidence (docs/adr/0024)
+    sigma/                      one rule per file under entra/ and okta/, each naming the control it watches and the pipeline identity that is not a finding
+    harness/                    sigma.py (load, validate, compile the Sigma subset) and replay.py (check the cases, match a file, lint the rules); PyYAML is the one dependency
+    tests/                      pytest for the harness, and cases/: one JSON file per rule with the events it must fire on and stay quiet on
   docs/                         architecture diagrams and decision records
 ```
 
@@ -786,6 +795,16 @@ departed name is never reissued; a rehire gets theirs back. Nobody is
 deactivated for being absent from the feed, nothing is deleted, and a plan that
 would deactivate more than a stated share of the directory refuses itself. See
 [ADR 0023](docs/adr/0023-the-workforce-lifecycle-is-a-program-fed-by-the-hcm.md).
+
+**Detections live beside the controls they watch.** Each Sigma rule under
+`detections/sigma` names the policy, stack, runbook, or decision record it is
+the evidence for, and four of them draw the line this repository draws
+everywhere: a change made by the release train's identity is a declared change
+with a plan artifact behind it, and the same change by anyone else is the
+finding. Every rule has a case file of events it must fire on and events it
+must stay quiet on, and a harness replays them on every pull request, so a
+rule here is one that has run, not a sentence somebody once believed. See
+[ADR 0024](docs/adr/0024-identity-detections-live-beside-the-controls-they-watch.md).
 
 ## How to use it
 
@@ -1272,6 +1291,15 @@ with its exit codes; `lifecycle-tests` runs them on Ubuntu and Windows and
 then plans the fixture offline and checks the numbers this README states. What
 only a real target can confirm: its rate limits, ETag concurrency, and the
 exact shape it returns for `active` and the enterprise extension.
+
+The detections (`detections/`) were written from the Microsoft Graph and Okta
+System Log documentation, not captured from a live source. The 41 case events
+are hand-written in the documented shapes with placeholder identifiers, and
+`detections-tests` lints the eleven rules, replays every case, and runs the
+harness tests on every pull request. What only a live source confirms: the
+exact activity strings Microsoft emits, whether an export carries error codes
+as numbers or strings (the matcher accepts both), and the volume behind each
+rule's level.
 
 ## License
 

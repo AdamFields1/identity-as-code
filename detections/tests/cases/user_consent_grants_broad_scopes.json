@@ -1,0 +1,74 @@
+{
+  "rule": "user_consent_grants_broad_scopes",
+  "events": [
+    {
+      "expect": true,
+      "note": "a user consented to mail read and send",
+      "event": {
+        "id": "Directory_cccccccc-cccc-cccc-cccc-cccccccccccc_ABC12_12345678",
+        "category": "ApplicationManagement",
+        "correlationId": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+        "result": "success",
+        "activityDisplayName": "Consent to application",
+        "activityDateTime": "2026-11-29T15:10:00Z",
+        "loggedByService": "Core Directory",
+        "operationType": "Assign",
+        "initiatedBy": { "user": { "id": "11111111-1111-1111-1111-111111111111", "userPrincipalName": "srossi@example.com", "ipAddress": "203.0.113.20" }, "app": null },
+        "targetResources": [
+          {
+            "id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+            "displayName": "Mailbox Helper",
+            "type": "ServicePrincipal",
+            "modifiedProperties": [
+              { "displayName": "ConsentContext.IsAdminConsent", "oldValue": null, "newValue": "\"False\"" },
+              { "displayName": "ConsentContext.IsAppOnly", "oldValue": null, "newValue": "\"False\"" },
+              { "displayName": "ConsentContext.OnBehalfOfAll", "oldValue": null, "newValue": "\"False\"" },
+              { "displayName": "ConsentAction.Permissions", "oldValue": "\"\"", "newValue": "\"[] => [[Id: ffffffff-ffff-ffff-ffff-ffffffffffff, ClientId: dddddddd-dddd-dddd-dddd-dddddddddddd, PrincipalId: 11111111-1111-1111-1111-111111111111, ResourceId: 00000000-0000-0000-0000-000000000000, ConsentType: Principal, Scope: Mail.Read Mail.Send offline_access openid profile]]\"" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "consent to sign-in scopes only",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Consent to application",
+        "initiatedBy": { "user": { "userPrincipalName": "srossi@example.com" }, "app": null },
+        "targetResources": [
+          {
+            "displayName": "Lunch Poll",
+            "type": "ServicePrincipal",
+            "modifiedProperties": [
+              { "displayName": "ConsentContext.IsAdminConsent", "newValue": "\"False\"" },
+              { "displayName": "ConsentAction.Permissions", "newValue": "\"[] => [[ConsentType: Principal, Scope: openid profile email User.Read]]\"" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "the grant failed",
+      "event": {
+        "result": "failure",
+        "resultReason": "Microsoft.Online.Security.UserConsentBlockedForRiskyAppsException",
+        "activityDisplayName": "Consent to application",
+        "initiatedBy": { "user": { "userPrincipalName": "srossi@example.com" }, "app": null },
+        "targetResources": [
+          { "displayName": "Mailbox Helper", "type": "ServicePrincipal", "modifiedProperties": [ { "displayName": "ConsentAction.Permissions", "newValue": "\"[] => [[Scope: Mail.Read Mail.Send]]\"" } ] }
+        ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "a different activity on the same application",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Add app role assignment grant to user",
+        "targetResources": [ { "displayName": "Mailbox Helper", "type": "ServicePrincipal", "modifiedProperties": [ { "displayName": "AppRole.Value", "newValue": "\"Mail.Read\"" } ] } ]
+      }
+    }
+  ]
+}

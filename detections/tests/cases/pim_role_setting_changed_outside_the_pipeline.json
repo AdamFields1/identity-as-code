@@ -1,0 +1,42 @@
+{
+  "rule": "pim_role_setting_changed_outside_the_pipeline",
+  "events": [
+    {
+      "expect": true,
+      "note": "a person lengthened the activation window of a role",
+      "event": {
+        "category": "RoleManagement",
+        "result": "success",
+        "activityDisplayName": "Update role setting in PIM",
+        "activityDateTime": "2026-11-29T19:00:00Z",
+        "loggedByService": "PIM",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com", "ipAddress": "203.0.113.21" }, "app": null },
+        "targetResources": [
+          { "displayName": "Global Administrator", "type": "Role",
+            "modifiedProperties": [ { "displayName": "Role.ActivationMaximumDuration", "oldValue": "\"PT4H\"", "newValue": "\"PT24H\"" } ] }
+        ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "the release train applying the declared setting",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Update role setting in PIM",
+        "loggedByService": "PIM",
+        "initiatedBy": { "user": null, "app": { "displayName": "identity-pipeline", "servicePrincipalId": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" } },
+        "targetResources": [ { "displayName": "Global Administrator", "type": "Role" } ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "an activation, not a setting change",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Add member to role completed (PIM activation)",
+        "loggedByService": "PIM",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com" }, "app": null }
+      }
+    }
+  ]
+}

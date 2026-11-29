@@ -1,0 +1,50 @@
+{
+  "rule": "conditional_access_policy_changed_outside_the_pipeline",
+  "events": [
+    {
+      "expect": true,
+      "note": "a person switched a policy to report-only in the portal",
+      "event": {
+        "category": "Policy",
+        "result": "success",
+        "activityDisplayName": "Update conditional access policy",
+        "activityDateTime": "2026-11-29T18:00:00Z",
+        "loggedByService": "Conditional Access",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com", "ipAddress": "203.0.113.21" }, "app": null },
+        "targetResources": [
+          { "id": "33333333-3333-3333-3333-333333333333", "displayName": "CA001 Block legacy authentication", "type": "Policy",
+            "modifiedProperties": [ { "displayName": "ConditionalAccessPolicy", "oldValue": "{\"state\":\"enabled\"}", "newValue": "{\"state\":\"enabledForReportingButNotEnforced\"}" } ] }
+        ]
+      }
+    },
+    {
+      "expect": true,
+      "note": "a policy deleted by a person",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Delete conditional access policy",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com" }, "app": null },
+        "targetResources": [ { "displayName": "CA001 Block legacy authentication", "type": "Policy" } ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "the release train applying a declared change",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Update conditional access policy",
+        "initiatedBy": { "user": null, "app": { "displayName": "identity-pipeline", "servicePrincipalId": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" } },
+        "targetResources": [ { "displayName": "CA003 Require MFA for all users", "type": "Policy" } ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "a named location, not a policy",
+      "event": {
+        "result": "success",
+        "activityDisplayName": "Update named location",
+        "initiatedBy": { "user": { "userPrincipalName": "akhan@example.com" }, "app": null }
+      }
+    }
+  ]
+}

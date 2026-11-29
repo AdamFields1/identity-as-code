@@ -1,0 +1,44 @@
+title: Consent to an application granting mail, file, or directory scopes
+id: 22222222-2222-2222-2222-222222222222
+status: experimental
+description: >
+  A consent grant succeeded for an application and the granted scopes include
+  mailbox, file, contact, or directory read access. In this estate user consent
+  is disabled tenant-wide and every grant goes through the API permission
+  approval workflow before an administrator consents, so a grant with these
+  scopes is either that workflow's output, which the approval record explains,
+  or consent phishing that reached an account allowed to consent. The scopes
+  listed are the ones a consent phishing application asks for: the mailbox to
+  read and send, the files to exfiltrate, the directory to pick the next target.
+references:
+  - https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/protect-against-consent-phishing
+author: Adam Fields
+date: 2026-11-29
+tags:
+  - attack.credential_access
+  - attack.t1528
+  - attack.persistence
+  - attack.t1098.001
+logsource:
+  product: azure
+  service: auditlogs
+detection:
+  selection:
+    activityDisplayName: 'Consent to application'
+    result: success
+  selection_scopes:
+    targetResources.modifiedProperties.newValue|contains:
+      - 'Mail.Read'
+      - 'Mail.ReadWrite'
+      - 'Mail.Send'
+      - 'MailboxSettings.ReadWrite'
+      - 'Files.Read.All'
+      - 'Files.ReadWrite.All'
+      - 'Contacts.Read'
+      - 'User.Read.All'
+      - 'Directory.Read.All'
+      - 'Directory.AccessAsUser.All'
+  condition: selection and selection_scopes
+falsepositives:
+  - Administrator consent at the end of the API permission approval workflow; the approval record carries the owner, the security review, and the IAM review for the same application id
+level: high

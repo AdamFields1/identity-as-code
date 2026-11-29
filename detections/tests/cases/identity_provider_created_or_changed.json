@@ -1,0 +1,59 @@
+{
+  "rule": "identity_provider_created_or_changed",
+  "events": [
+    {
+      "expect": true,
+      "note": "an administrator created an identity provider in the console",
+      "event": {
+        "uuid": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        "published": "2026-11-29T21:00:00.000Z",
+        "eventType": "system.idp.lifecycle.create",
+        "version": "0",
+        "severity": "INFO",
+        "displayMessage": "Create identity provider",
+        "actor": { "id": "00u1a2b3c4d5e6f7g8h9", "type": "User", "alternateId": "akhan@example.com", "displayName": "Aisha Khan" },
+        "client": { "ipAddress": "203.0.113.21", "geographicalContext": { "country": "United States" } },
+        "outcome": { "result": "SUCCESS", "reason": null },
+        "target": [ { "id": "0oa1a2b3c4d5e6f7g8h9", "type": "IdentityProvider", "alternateId": "unknown", "displayName": "Partner SAML" } ]
+      }
+    },
+    {
+      "expect": true,
+      "note": "the existing identity provider was updated by a person",
+      "event": {
+        "eventType": "system.idp.lifecycle.update",
+        "actor": { "type": "User", "alternateId": "akhan@example.com" },
+        "outcome": { "result": "SUCCESS" },
+        "target": [ { "type": "IdentityProvider", "displayName": "Corp Entra ID" } ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "the release train rotating the signing certificate",
+      "event": {
+        "eventType": "system.idp.lifecycle.update",
+        "actor": { "type": "User", "alternateId": "identity-pipeline@example.com", "displayName": "identity-pipeline" },
+        "outcome": { "result": "SUCCESS" },
+        "target": [ { "type": "IdentityProvider", "displayName": "Corp Entra ID" } ]
+      }
+    },
+    {
+      "expect": false,
+      "note": "a create that Okta refused",
+      "event": {
+        "eventType": "system.idp.lifecycle.create",
+        "actor": { "type": "User", "alternateId": "akhan@example.com" },
+        "outcome": { "result": "FAILURE", "reason": "Invalid configuration" }
+      }
+    },
+    {
+      "expect": false,
+      "note": "a deactivation is a different question",
+      "event": {
+        "eventType": "system.idp.lifecycle.deactivate",
+        "actor": { "type": "User", "alternateId": "akhan@example.com" },
+        "outcome": { "result": "SUCCESS" }
+      }
+    }
+  ]
+}
